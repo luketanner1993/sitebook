@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SiteBooks" />
+  <title>SiteBooks — Voice Invoices &amp; Tax Pack</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    .pt-safe {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .pulse-ring {
+      animation: pulseRing 1.3s ease-out infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    #print-area {
+      display: none;
+    }
+    @media print {
+      html, body {
+        background: #ffffff !important;
+      }
+      #app-wrapper {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+        padding: 18px;
+        color: #0f172a;
+        background: #ffffff;
+      }
+      @page {
+        size: A4;
+        margin: 14mm;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-900">
+
+<div id="app-wrapper" class="min-h-screen flex justify-center items-start md:py-6 md:px-4">
+  <div id="app-shell" class="w-full md:max-w-[430px] bg-slate-50 min-h-screen md:min-h-[820px] md:rounded-[2.25rem] md:shadow-2xl md:border-[7px] md:border-slate-900 flex flex-col relative overflow-x-clip">
+
+    <!-- Top Header -->
+    <header class="bg-slate-900 text-white px-4 pt-safe pb-3 sticky top-0 z-30 md:rounded-t-[1.7rem]">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center shrink-0 font-black text-base shadow">
+            SB
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold tracking-tight leading-tight">SiteBooks</h1>
+            <p id="header-subtitle" class="text-[11px] text-slate-300 truncate">Spark &amp; Sons Electrical</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-slate-700 bg-slate-800 text-slate-200 flex items-center gap-1.5 shrink-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>AI Ready</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Scroll Area -->
+    <main id="main-content" class="flex-1 px-4 pt-4 pb-28 space-y-4 overflow-y-auto"></main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed md:sticky bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-2 pt-1.5 pb-safe md:rounded-b-[1.7rem]">
+      <div class="max-w-[430px] mx-auto grid grid-cols-4 gap-1">
+        <button type="button" data-tab="van" onclick="SB.setTab('van')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <i data-lucide="truck" class="w-5 h-5 mb-0.5"></i>
+          <span>Van</span>
+        </button>
+        <button type="button" data-tab="log" onclick="SB.setTab('log')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <i data-lucide="sparkles" class="w-5 h-5 mb-0.5"></i>
+          <span>AI Log</span>
+        </button>
+        <button type="button" data-tab="tax" onclick="SB.setTab('tax')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5 mb-0.5"></i>
+          <span>Tax Pack</span>
+        </button>
+        <button type="button" data-tab="settings" onclick="SB.setTab('settings')"
+          class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <i data-lucide="settings" class="w-5 h-5 mb-0.5"></i>
+          <span>Settings</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Hidden camera input usable from anywhere -->
+    <input id="receipt-file-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="SB.handleReceiptFile(event)" />
+
+    <!-- Confirm / Detail Modal -->
+    <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-slate-950/65 flex items-end md:items-center justify-center p-4">
+      <div id="detail-modal-card" class="w-full max-w-[400px] max-h-[85vh] overflow-y-auto bg-white rounded-2xl p-5 shadow-2xl space-y-4"></div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] md:max-w-[380px] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 text-center"></div>
+
+  </div>
+</div>
+
+<!-- Print / Save PDF Target -->
+<div id="print-area"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'sitebooks_pilot_v1';
+
+  const SA103S_BOXES = {
+    11: { label: 'Goods & Materials', short: 'Materials', examples: 'Screwfix, CEF, timber, cable, postcrete' },
+    12: { label: 'Car, Van & Travel', short: 'Van / Fuel', examples: 'Fuel, MOT, parking, van insurance, tolls' },
+    13: { label: 'Staff & Subcontractors', short: 'Subcontractors', examples: 'Day-rate mates, casual labour, subcontractors' },
+    14: { label: 'Rent, Rates, Power & Insurance', short: 'Insurance / Unit', examples: 'Public liability, yard/lock-up rent' },
+    15: { label: 'Repairs & Maintenance', short: 'Repairs', examples: 'Van servicing, tool repair, upkeep' },
+    16: { label: 'Accountancy & Legal Fees', short: 'Accountancy', examples: 'Accountant, bookkeeper, legal fees' },
+    17: { label: 'Interest & Bank Charges', short: 'Bank Fees', examples: 'Card reader fees, bank charges, interest' },
+    18: { label: 'Phone & Office Costs', short: 'Phone / Software', examples: 'Business mobile, apps, stationery' },
+    19: { label: 'Other Allowable Expenses', short: 'Other', examples: 'PPE, workwear, tip / waste disposal' },
+  };
+
+  function round2(n) {
+    const num = Number(n);
+    return Number.isFinite(num) ? Math.round(num * 100) / 100 : 0;
+  }
+
+  function nonNeg2(n) {
+    return Math.max(0, round2(n));
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function fmtGBP(n) {
+    return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(n) || 0);
+  }
+
+  function fmtDateUK(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '—';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function todayISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function uid(prefix = 'id') {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return `${prefix}_${window.crypto.randomUUID().slice(0, 8)}`;
+    }
+    return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  function getTaxYearInfo(dateIso = todayISO()) {
+    const [yStr, mStr, dStr] = dateIso.split('-');
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const d = Number(dStr);
+    const startYear = (m > 4 || (m === 4 && d >= 6)) ? y : y - 1;
+    const endYear = startYear + 1;
+    return {
+      startYear,
+      endYear,
+      label: `${startYear}/${String(endYear).slice(-2)}`,
+      start: `${startYear}-04-06`,
+      end: `${endYear}-04-05`,
+    };
+  }
+
+  function getPeriods(taxYear, quarterMode) {
+    const sy = taxYear.startYear;
+    const ey = taxYear.endYear;
+    if (quarterMode === 'calendar') {
+      return [
+        { id: 'Q1', label: 'Q1', sub: `1 Apr – 30 Jun ${sy}`, due: `7 Aug ${sy}`, start: `${sy}-04-01`, end: `${sy}-06-30` },
+        { id: 'Q2', label: 'Q2', sub: `1 Jul – 30 Sep ${sy}`, due: `7 Nov ${sy}`, start: `${sy}-07-01`, end: `${sy}-09-30` },
+        { id: 'Q3', label: 'Q3', sub: `1 Oct – 31 Dec ${sy}`, due: `7 Feb ${ey}`, start: `${sy}-10-01`, end: `${sy}-12-31` },
+        { id: 'Q4', label: 'Q4', sub: `1 Jan – 31 Mar ${ey}`, due: `7 May ${ey}`, start: `${ey}-01-01`, end: `${ey}-03-31` },
+        { id: 'FY', label: 'Full Year', sub: `6 Apr ${sy} – 5 Apr ${ey}`, due: `31 Jan ${ey + 1}`, start: `${sy}-04-06`, end: `${ey}-04-05` },
+      ];
+    }
+    return [
+      { id: 'Q1', label: 'Q1', sub: `6 Apr – 5 Jul ${sy}`, due: `7 Aug ${sy}`, start: `${sy}-04-06`, end: `${sy}-07-05` },
+      { id: 'Q2', label: 'Q2', sub: `6 Jul – 5 Oct ${sy}`, due: `7 Nov ${sy}`, start: `${sy}-07-06`, end: `${sy}-10-05` },
+      { id: 'Q3', label: 'Q3', sub: `6 Oct ${sy} – 5 Jan ${ey}`, due: `7 Feb ${ey}`, start: `${sy}-10-06`, end: `${ey}-01-05` },
+      { id: 'Q4', label: 'Q4', sub: `6 Jan – 5 Apr ${ey}`, due: `7 May ${ey}`, start: `${ey}-01-06`, end: `${ey}-04-05` },
+      { id: 'FY', label: 'Full Year', sub: `6 Apr ${sy} – 5 Apr ${ey}`, due: `31 Jan ${ey + 1}`, start: `${sy}-04-06`, end: `${ey}-04-05` },
+    ];
+  }
+
+  function makeSeedData() {
+    const ty = getTaxYearInfo();
+    const sy = ty.startYear;
+    const ey = ty.endYear;
+    return {
+      profile: {
+        businessName: 'Spark & Sons Electrical',
+        ownerName: 'Dan Mercer',
+        address: '14 Station Road, Watford WD17 1ET',
+        phone: '07700 900421',
+        email: 'dan@sparkandsons.example',
+        bankAccountName: 'Spark & Sons Electrical',
+        sortCode: '04-00-75',
+        accountNumber: '12345678',
+        nextInvoiceNum: 6,
+        taxRegion: 'england_wales_ni',
+        quarterMode: 'standard',
+        paymentTermsDays: 14,
+      },
+      invoices: [
+        {
+          id: 'inv_demo_1',
+          invoiceNumber: 'INV-0001',
+          clientName: 'Mrs K. Patel',
+          clientAddress: '28 Bushey Mill Lane, Watford',
+          status: 'paid',
+          issuedDate: `${sy}-05-12`,
+          paidDate: `${sy}-05-16`,
+          cisRate: 0,
+          items: [
+            { description: 'Consumer unit upgrade & testing (EICR)', item_type: 'labour', quantity: 1, unit_price: 480, line_total: 480 },
+            { description: '18th Edition RCBO metal board & tails', item_type: 'material', quantity: 1, unit_price: 340, line_total: 340 },
+          ],
+          labourTotal: 480,
+          materialsTotal: 340,
+          grossTotal: 820,
+          cisDeducted: 0,
+          netPayable: 820,
+          notes: 'Demo entry — certificate issued.',
+        },
+        {
+          id: 'inv_demo_2',
+          invoiceNumber: 'INV-0002',
+          clientName: 'Hargreaves Build Ltd',
+          clientAddress: 'Unit 4, Rickmansworth Rd',
+          status: 'paid',
+          issuedDate: `${sy}-07-21`,
+          paidDate: `${sy}-07-28`,
+          cisRate: 20,
+          items: [
+            { description: 'First-fix kitchen extension rewire (CIS)', item_type: 'labour', quantity: 1, unit_price: 1400, line_total: 1400 },
+            { description: '2.5mm & 6mm T&E cable, back boxes, clips', item_type: 'material', quantity: 1, unit_price: 600, line_total: 600 },
+          ],
+          labourTotal: 1400,
+          materialsTotal: 600,
+          grossTotal: 2000,
+          cisDeducted: 400,
+          netPayable: 1600,
+          notes: 'Gross £2,000 recorded in Box 9; £400 CIS in Box 38.',
+        },
+        {
+          id: 'inv_demo_3',
+          invoiceNumber: 'INV-0003',
+          clientName: 'Oakwood Property Lettings',
+          clientAddress: '9 High Street, Chorleywood',
+          status: 'paid',
+          issuedDate: `${sy}-09-14`,
+          paidDate: `${sy}-09-19`,
+          cisRate: 0,
+          items: [
+            { description: 'Fault finding & replace 4 double sockets', item_type: 'labour', quantity: 1, unit_price: 240, line_total: 240 },
+            { description: 'Brushed steel double sockets & spurs', item_type: 'material', quantity: 1, unit_price: 115, line_total: 115 },
+          ],
+          labourTotal: 240,
+          materialsTotal: 115,
+          grossTotal: 355,
+          cisDeducted: 0,
+          netPayable: 355,
+          notes: 'Demo entry.',
+        },
+        {
+          id: 'inv_demo_4',
+          invoiceNumber: 'INV-0004',
+          clientName: 'S. Brennan',
+          clientAddress: '62 Cassiobury Drive, Watford',
+          status: 'paid',
+          issuedDate: `${sy}-11-08`,
+          paidDate: `${sy}-11-11`,
+          cisRate: 0,
+          items: [
+            { description: 'Outdoor garden lighting & SWA run', item_type: 'labour', quantity: 1, unit_price: 520, line_total: 520 },
+            { description: 'Armoured cable, IP65 bollard lights, glands', item_type: 'material', quantity: 1, unit_price: 390, line_total: 390 },
+          ],
+          labourTotal: 520,
+          materialsTotal: 390,
+          grossTotal: 910,
+          cisDeducted: 0,
+          netPayable: 910,
+          notes: 'Demo entry.',
+        },
+        {
+          id: 'inv_demo_5',
+          invoiceNumber: 'INV-0005',
+          clientName: 'M. Davies',
+          clientAddress: '11 Oxhey Lane, Pinner',
+          status: 'unpaid',
+          issuedDate: `${sy}-12-18`,
+          paidDate: '',
+          cisRate: 0,
+          items: [
+            { description: '7kW EV wallbox install & earth rod', item_type: 'labour', quantity: 1, unit_price: 380, line_total: 380 },
+            { description: 'EV charger unit & isolator kit', item_type: 'material', quantity: 1, unit_price: 570, line_total: 570 },
+          ],
+          labourTotal: 380,
+          materialsTotal: 570,
+          grossTotal: 950,
+          cisDeducted: 0,
+          netPayable: 950,
+          notes: `Payment due within 14 days (demo entry for ${ey}).`,
+        },
+      ],
+      expenses: [
+        {
+          id: 'exp_demo_1',
+          expenseDate: `${sy}-05-03`,
+          supplier: 'Simply Business',
+          description: 'Annual public liability insurance',
+          sa103sBox: 14,
+          totalAmount: 215.0,
+          vatAmount: 0,
+          businessUsePct: 100,
+          allowableAmount: 215.0,
+          flagDisallowable: false,
+          flagReason: '',
+          source: 'demo',
+          thumb: '',
+        },
+        {
+          id: 'exp_demo_2',
+          expenseDate: `${sy}-10-22`,
+          supplier: 'Vodafone Business',
+          description: 'Mobile bill (80% business use)',
+          sa103sBox: 18,
+          totalAmount: 38.0,
+          vatAmount: 0,
+          businessUsePct: 80,
+          allowableAmount: 30.4,
+          flagDisallowable: false,
+          flagReason: '',
+          source: 'demo',
+          thumb: '',
+        },
+        {
+          id: 'exp_demo_3',
+          expenseDate: `${sy}-11-15`,
+          supplier: 'Screwfix',
+          description: 'Wago connectors, grommets, drill bits',
+          sa103sBox: 11,
+          totalAmount: 142.8,
+          vatAmount: 23.8,
+          businessUsePct: 100,
+          allowableAmount: 142.8,
+          flagDisallowable: false,
+          flagReason: '',
+          source: 'demo',
+          thumb: '',
+        },
+        {
+          id: 'exp_demo_4',
+          expenseDate: `${sy}-12-04`,
+          supplier: 'CEF Watford',
+          description: 'Consumer unit accessories & SWA cable',
+          sa103sBox: 11,
+          totalAmount: 286.4,
+          vatAmount: 47.73,
+          businessUsePct: 100,
+          allowableAmount: 286.4,
+          flagDisallowable: false,
+          flagReason: '',
+          source: 'demo',
+          thumb: '',
+        },
+        {
+          id: 'exp_demo_5',
+          expenseDate: `${sy}-12-12`,
+          supplier: 'Shell Service Station',
+          description: 'Diesel for work van',
+          sa103sBox: 12,
+          totalAmount: 78.5,
+          vatAmount: 13.08,
+          businessUsePct: 100,
+          allowableAmount: 78.5,
+          flagDisallowable: false,
+          flagReason: '',
+          source: 'demo',
+          thumb: '',
+        },
+        {
+          id: 'exp_demo_6',
+          expenseDate: `${sy}-12-20`,
+          supplier: 'The Red Lion Pub',
+          description: 'Lunch with contractor',
+          sa103sBox: 19,
+          totalAmount: 64.5,
+          vatAmount: 0,
+          businessUsePct: 0,
+          allowableAmount: 0,
+          flagDisallowable: true,
+          flagReason: 'Client entertaining / pub bill is typically not allowable under HMRC rules. Set to 0% until checked.',
+          source: 'demo',
+          thumb: '',
+        },
+      ],
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.profile && Array.isArray(parsed.invoices) && Array.isArray(parsed.expenses)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fall through to seed
+    }
+    const seed = makeSeedData();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seed)); } catch {}
+    return seed;
+  }
+
+  let data = loadState();
+
+  let ui = {
+    tab: 'van',          // 'van' | 'log' | 'tax' | 'settings'
+    logMode: 'invoice',  // 'invoice' | 'receipt'
+    periodId: 'FY',
+    transcript: '',
+    isRecording: false,
+    isLoadingAI: false,
+    draftInvoice: null,  // { source: 'live'|'fallback'|'manual', ... }
+    draftExpense: null,  // { source: 'live'|'fallback'|'manual', ... }
+  };
+
+  let recognition = null;
+  let toastTimer = null;
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
+    } catch {
+      data.expenses = data.expenses.map((e) => ({ ...e, thumb: '' }));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        showToast('Storage full — saved data without receipt thumbnails.');
+        return true;
+      } catch {
+        showToast('Could not save — browser storage is full.');
+        return false;
+      }
+    }
+  }
+
+  function showToast(msg, duration = 3000) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
+  }
+
+  function refreshIcons() {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  }
+
+  function updateHeader() {
+    const sub = document.getElementById('header-subtitle');
+    if (sub) sub.textContent = data.profile.businessName || 'Tradesperson Pilot';
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      const active = btn.dataset.tab === ui.tab;
+      btn.className = active
+        ? 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-900 text-amber-400'
+        : 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold text-slate-500 hover:bg-slate-100';
+    });
+  }
+
+  function calculateTax(netProfit, cisDeducted, region) {
+    const profit = Math.max(0, round2(netProfit));
+    const pa = Math.max(0, 12570 - Math.max(0, (profit - 100000) / 2));
+    const taxable = Math.max(0, profit - pa);
+
+    let incomeTax = 0;
+    if (region === 'scotland') {
+      const bands = [
+        [2827, 0.19],
+        [12094, 0.20],
+        [16170, 0.21],
+        [31339, 0.42],
+        [50140, 0.45],
+        [Infinity, 0.48],
+      ];
+      let remaining = taxable;
+      for (const [width, rate] of bands) {
+        if (remaining <= 0) break;
+        const slice = Math.min(remaining, width);
+        incomeTax += slice * rate;
+        remaining -= slice;
+      }
+    } else {
+      const basic = Math.min(taxable, 37700) * 0.20;
+      const higher = Math.max(0, Math.min(taxable, 125140) - 37700) * 0.40;
+      const additional = Math.max(0, taxable - 125140) * 0.45;
+      incomeTax = basic + higher + additional;
+    }
+    incomeTax = round2(incomeTax);
+
+    const class4 = round2(
+      Math.max(0, Math.min(profit, 50270) - 12570) * 0.06 +
+      Math.max(0, profit - 50270) * 0.02
+    );
+
+    const grossTax = round2(incomeTax + class4);
+    const cis = Math.max(0, round2(cisDeducted));
+    const netDue = Math.max(0, round2(grossTax - cis));
+    const cisRefund = cis > grossTax ? round2(cis - grossTax) : 0;
+
+    const class2Note = profit >= 7105
+      ? 'Class 2 NI treated as paid (£0 due at £7,105+ profit)'
+      : 'Below £7,105 profit — voluntary Class 2 is £3.65/wk (2026/27) if protecting NI record';
+
+    return {
+      profit,
+      personalAllowance: round2(pa),
+      incomeTax,
+      class4,
+      grossTax,
+      cisDeducted: cis,
+      netDue,
+      cisRefund,
+      class2Note,
+    };
+  }
+
+  function computeSummary(startDate, endDate) {
+    const paidInvoices = data.invoices.filter((inv) => {
+      if (inv.status !== 'paid') return false;
+      const d = inv.paidDate || inv.issuedDate;
+      return d >= startDate && d <= endDate;
+    });
+    const expensesInPeriod = data.expenses.filter((exp) => {
+      return exp.expenseDate >= startDate && exp.expenseDate <= endDate;
+    });
+
+    const box9 = round2(paidInvoices.reduce((s, i) => s + (Number(i.grossTotal) || 0), 0));
+    const box38 = round2(paidInvoices.reduce((s, i) => s + (Number(i.cisDeducted) || 0), 0));
+
+    const boxes = {};
+    for (let b = 11; b <= 19; b++) boxes[b] = 0;
+    let flaggedCount = 0;
+    expensesInPeriod.forEach((exp) => {
+      const b = Number(exp.sa103sBox);
+      if (b >= 11 && b <= 19) {
+        boxes[b] = round2(boxes[b] + (Number(exp.allowableAmount) || 0));
+      }
+      if (exp.flagDisallowable) flaggedCount++;
+    });
+    const box20 = round2(Object.values(boxes).reduce((s, v) => s + v, 0));
+    const netProfit = round2(box9 - box20);
+
+    return {
+      paidInvoices,
+      expensesInPeriod,
+      box9,
+      box38,
+      boxes,
+      box20,
+      netProfit,
+      flaggedCount,
+    };
+  }
+
+  function recomputeInvoiceTotals(inv) {
+    const items = Array.isArray(inv.items) ? inv.items : [];
+    items.forEach((it) => {
+      const q = Math.max(0.01, round2(it.quantity) || 1);
+      const p = nonNeg2(it.unit_price);
+      it.quantity = q;
+      it.unit_price = p;
+      it.line_total = round2(q * p);
+    });
+    inv.labourTotal = round2(items.filter((i) => i.item_type === 'labour').reduce((s, i) => s + i.line_total, 0));
+    inv.materialsTotal = round2(items.filter((i) => i.item_type === 'material').reduce((s, i) => s + i.line_total, 0));
+    inv.grossTotal = round2(inv.labourTotal + inv.materialsTotal);
+    const rate = [0, 20, 30].includes(Number(inv.cisRate)) ? Number(inv.cisRate) : 0;
+    inv.cisRate = rate;
+    inv.cisDeducted = round2(inv.grossTotal * (rate / 100));
+    inv.netPayable = round2(inv.grossTotal - inv.cisDeducted);
+    return inv;
+  }
+
+  function formatInvoiceNumber(num) {
+    return `INV-${String(Math.max(1, Number(num) || 1)).padStart(4, '0')}`;
+  }
+
+  function offlineParseInvoice(transcript) {
+    const text = transcript || '';
+    const lower = text.toLowerCase();
+
+    let status = 'unpaid';
+    if (/\b(quote|estimate|quoting)\b/.test(lower)) status = 'quote';
+    else if (/\b(paid|cash received|bank transfer done|settled)\b/.test(lower)) status = 'paid';
+
+    let cisRate = 0;
+    if (/30\s*%?\s*cis|cis\s*30/.test(lower)) cisRate = 30;
+    else if (/cis|20\s*%?\s*cis/.test(lower)) cisRate = 20;
+
+    const clientMatch = text.match(/\bfor\s+([A-Z][a-zA-Z.'-]*(?:\s+[A-Z][a-zA-Z.'-]*){0,2})/);
+    const clientName = clientMatch ? clientMatch[1].trim() : 'Customer';
+
+    const priceMatches = [...text.matchAll(/£\s*(\d+(?:\.\d{1,2})?)/g)].map((m) => Number(m[1]));
+    let items = [];
+    if (priceMatches.length >= 2) {
+      items = [
+        { description: 'Labour (review wording)', item_type: 'labour', quantity: 1, unit_price: priceMatches[0], line_total: priceMatches[0] },
+        { description: 'Materials (review wording)', item_type: 'material', quantity: 1, unit_price: priceMatches[1], line_total: priceMatches[1] },
+      ];
+    } else if (priceMatches.length === 1) {
+      items = [
+        { description: text.slice(0, 80).trim() || 'Trade work', item_type: 'labour', quantity: 1, unit_price: priceMatches[0], line_total: priceMatches[0] },
+      ];
+    } else {
+      items = [
+        { description: text.slice(0, 80).trim() || 'Trade work', item_type: 'labour', quantity: 1, unit_price: 0, line_total: 0 },
+      ];
+    }
+
+    return recomputeInvoiceTotals({
+      source: 'fallback',
+      clientName,
+      clientAddress: '',
+      status,
+      cisRate,
+      items,
+      notes: '',
+      rawTranscript: text,
+      issuedDate: todayISO(),
+    });
+  }
+
+  function offlineParseReceipt(filename = '') {
+    const lower = filename.toLowerCase();
+    let supplier = 'Receipt (Offline Preview)';
+    let box = 11;
+    let flagDisallowable = false;
+    let flagReason = '';
+    if (lower.includes('shell') || lower.includes('bp') || lower.includes('fuel')) {
+      supplier = 'Fuel Station';
+      box = 12;
+    } else if (lower.includes('pub') || lower.includes('lion') || lower.includes('food')) {
+      supplier = 'Hospitality / Food';
+      box = 19;
+      flagDisallowable = true;
+      flagReason = 'Check whether this is personal or client entertaining (typically not allowable).';
+    } else if (lower.includes('screwfix')) {
+      supplier = 'Screwfix';
+      box = 11;
+    }
+    return {
+      source: 'fallback',
+      supplier,
+      expenseDate: todayISO(),
+      description: 'Enter receipt details manually or retry with live AI',
+      totalAmount: 0,
+      vatAmount: 0,
+      sa103sBox: box,
+      businessUsePct: flagDisallowable ? 0 : 100,
+      allowableAmount: 0,
+      flagDisallowable,
+      flagReason,
+      confidence: 0,
+      thumb: '',
+    };
+  }
+
+  async function callSiteBooksAI(mode, payload) {
+    const res = await fetch('/api/extract', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ mode, ...payload }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.ok) {
+      throw new Error(body.error || `AI error (${res.status})`);
+    }
+    return body.data;
+  }
+
+  function compressImage(file, maxDim = 1400, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Could not decode image.'));
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve({
+            dataUrl,
+            base64: dataUrl.replace(/^data:image\/jpeg;base64,/, ''),
+            mimeType: 'image/jpeg',
+          });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function findDuplicateExpense(supplier, expenseDate, totalAmount) {
+    const s = String(supplier || '').trim().toLowerCase();
+    const amt = round2(totalAmount);
+    if (!s || !expenseDate || amt <= 0) return null;
+    return data.expenses.find((e) =>
+      String(e.supplier || '').trim().toLowerCase() === s &&
+      e.expenseDate === expenseDate &&
+      round2(e.totalAmount) === amt
+    ) || null;
+  }
+
+  /* ---------- RENDER: VAN (HOME) ---------- */
+  function renderVan() {
+    const ty = getTaxYearInfo();
+    const summary = computeSummary(ty.start, ty.end);
+    const tax = calculateTax(summary.netProfit, summary.box38, data.profile.taxRegion);
+    const unpaidTotal = round2(
+      data.invoices.filter((i) => i.status === 'unpaid').reduce((s, i) => s + (Number(i.netPayable) || 0), 0)
+    );
+
+    const recent = [
+      ...data.invoices.map((i) => ({ kind: 'invoice', date: i.issuedDate, id: i.id, item: i })),
+      ...data.expenses.map((e) => ({ kind: 'expense', date: e.expenseDate, id: e.id, item: e })),
+    ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 6);
+
+    let nudgeHtml = '';
+    if (summary.box9 >= 75000) {
+      nudgeHtml += `
+        <div class="rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-950 flex gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-amber-600 mt-0.5"></i>
+          <span><strong>VAT watch:</strong> Turnover is approaching £90,000 (SA103F / VAT threshold). Review with your accountant.</span>
+        </div>`;
+    } else if (summary.box9 >= 25000) {
+      nudgeHtml += `
+        <div class="rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-950 flex gap-2">
+          <i data-lucide="info" class="w-4 h-4 shrink-0 text-amber-600 mt-0.5"></i>
+          <span><strong>MTD watch:</strong> Approaching the £30,000 gross income threshold (Making Tax Digital applies from 6 April 2027).</span>
+        </div>`;
+    }
+    if (summary.flaggedCount > 0) {
+      nudgeHtml += `
+        <div class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-900 flex gap-2">
+          <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 text-red-600 mt-0.5"></i>
+          <span><strong>${summary.flaggedCount} flagged receipt${summary.flaggedCount === 1 ? '' : 's'}</strong> to check before tax time.</span>
+        </div>`;
+    }
+
+    return `
+      <!-- Live Tax Strip -->
+      <section class="bg-slate-900 text-white rounded-2xl p-4 shadow-lg space-y-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-300">
+          <span class="font-bold uppercase tracking-wider">Tax Year ${esc(ty.label)}</span>
+          <span class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 font-semibold">
+            ${data.profile.taxRegion === 'scotland' ? 'Scotland*' : 'Eng / Wales / NI'}
+          </span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-slate-800/90 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase">Money In</p>
+            <p class="text-base font-extrabold tabular text-emerald-400 mt-0.5">${fmtGBP(summary.box9)}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">Gross (Box 9)</p>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase">Expenses</p>
+            <p class="text-base font-extrabold tabular text-white mt-0.5">${fmtGBP(summary.box20)}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">Allowable</p>
+          </div>
+          <div class="bg-amber-400 text-slate-900 rounded-xl p-2.5">
+            <p class="text-[10px] font-bold uppercase text-slate-800">Est. Tax Pot</p>
+            <p class="text-base font-extrabold tabular mt-0.5">${fmtGBP(tax.netDue)}</p>
+            <p class="text-[10px] font-semibold text-slate-800 mt-0.5">${tax.cisDeducted > 0 ? 'After CIS' : 'Estimate'}</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-300 pt-1 border-t border-slate-800">
+          <span>Unpaid invoices: <strong class="text-white tabular">${fmtGBP(unpaidTotal)}</strong></span>
+          ${summary.box38 > 0 ? `<span>CIS taken: <strong class="text-amber-300 tabular">${fmtGBP(summary.box38)}</strong></span>` : `<span>Net profit: <strong class="text-white tabular">${fmtGBP(summary.netProfit)}</strong></span>`}
+        </div>
+        <p class="text-[10px] text-slate-400 leading-snug">
+          Estimate only — confirm final tax with your accountant.${data.profile.taxRegion === 'scotland' ? ' *Scottish bands are editable placeholder estimates.' : ''}
+        </p>
+      </section>
+
+      <!-- Big Van Action Buttons -->
+      <section class="grid grid-cols-1 gap-3">
+        <button type="button" onclick="SB.startVoiceLog()"
+          class="w-full py-4 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] transition text-slate-900 shadow-md flex items-center justify-between">
+          <div class="flex items-center gap-3 text-left">
+            <div class="w-12 h-12 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center shrink-0">
+              <i data-lucide="mic" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-base font-extrabold leading-tight">Speak Job / Invoice</p>
+              <p class="text-xs font-semibold text-slate-800 mt-0.5">AI formats PDF &amp; logs income</p>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-slate-900"></i>
+        </button>
+
+        <button type="button" onclick="SB.triggerReceiptCamera()"
+          class="w-full py-4 px-4 rounded-2xl bg-white hover:bg-slate-100 active:scale-[0.99] transition text-slate-900 border-2 border-slate-900 shadow-sm flex items-center justify-between">
+          <div class="flex items-center gap-3 text-left">
+            <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 border border-slate-200">
+              <i data-lucide="camera" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-base font-extrabold leading-tight">Snap a Receipt</p>
+              <p class="text-xs font-medium text-slate-600 mt-0.5">Reads supplier, total &amp; SA103S box</p>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-slate-700"></i>
+        </button>
+      </section>
+
+      ${nudgeHtml ? `<section class="space-y-2">${nudgeHtml}</section>` : ''}
+
+      <!-- Recent Activity -->
+      <section class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-slate-900">Recent Activity</h2>
+          <button type="button" onclick="SB.setTab('tax')" class="text-xs font-bold text-amber-700 hover:underline">Full ledger</button>
+        </div>
+        <div class="space-y-2">
+          ${recent.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+              No jobs or receipts logged yet. Tap a button above to start.
+            </div>
+          ` : recent.map((entry) => {
+            if (entry.kind === 'invoice') {
+              const inv = entry.item;
+              const badgeCls = inv.status === 'paid'
+                ? 'bg-emerald-100 text-emerald-800'
+                : inv.status === 'quote'
+                  ? 'bg-blue-100 text-blue-800'
+                  : 'bg-amber-100 text-amber-900';
+              return `
+                <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-2 shadow-sm">
+                  <button type="button" onclick="SB.openInvoiceDetail('${esc(inv.id)}')" class="flex-1 text-left min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-extrabold text-slate-900 truncate">${esc(inv.clientName)}</span>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${badgeCls}">${esc(inv.status)}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 truncate mt-0.5">
+                      ${esc(inv.invoiceNumber)} · ${fmtDateUK(inv.issuedDate)}${inv.cisRate > 0 ? ` · CIS ${inv.cisRate}%` : ''}
+                    </p>
+                  </button>
+                  <div class="text-right shrink-0 flex items-center gap-2">
+                    <div>
+                      <p class="text-sm font-extrabold tabular text-slate-900">${fmtGBP(inv.grossTotal)}</p>
+                      ${inv.status === 'unpaid'
+                        ? `<button type="button" onclick="SB.markInvoicePaid('${esc(inv.id)}')" class="text-[10px] font-extrabold text-emerald-700 hover:underline">Mark Paid</button>`
+                        : `<p class="text-[10px] text-slate-400">Net ${fmtGBP(inv.netPayable)}</p>`}
+                    </div>
+                  </div>
+                </div>`;
+            }
+            const exp = entry.item;
+            const boxInfo = SA103S_BOXES[exp.sa103sBox] || SA103S_BOXES[19];
+            return `
+              <button type="button" onclick="SB.openExpenseDetail('${esc(exp.id)}')"
+                class="w-full bg-white rounded-xl border ${exp.flagDisallowable ? 'border-red-300 bg-red-50/40' : 'border-slate-200'} p-3 flex items-center justify-between gap-2 text-left shadow-sm">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-extrabold text-slate-900 truncate">${esc(exp.supplier)}</span>
+                    ${exp.flagDisallowable ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700">Flag</span>` : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-500 truncate mt-0.5">Box ${exp.sa103sBox} (${esc(boxInfo.short)}) · ${fmtDateUK(exp.expenseDate)}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-sm font-extrabold tabular text-slate-900">-${fmtGBP(exp.totalAmount)}</p>
+                  <p class="text-[10px] text-slate-500">Allow ${fmtGBP(exp.allowableAmount)}</p>
+                </div>
+              </button>`;
+          }).join('')}
+        </div>
+      </section>
+    `;
+  }
+
+  /* ---------- RENDER: AI LOG ---------- */
+  function renderLog() {
+    const modeTabs = `
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-xl">
+        <button type="button" onclick="SB.setLogMode('invoice')"
+          class="py-2 rounded-lg text-xs font-extrabold ${ui.logMode === 'invoice' ? 'bg-slate-900 text-amber-400 shadow' : 'text-slate-700'}">
+          Voice → Invoice
+        </button>
+        <button type="button" onclick="SB.setLogMode('receipt')"
+          class="py-2 rounded-lg text-xs font-extrabold ${ui.logMode === 'receipt' ? 'bg-slate-900 text-amber-400 shadow' : 'text-slate-700'}">
+          Receipt → Expense
+        </button>
+      </div>`;
+
+    if (ui.isLoadingAI) {
+      return `
+        ${modeTabs}
+        <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3 shadow-sm">
+          <div class="w-12 h-12 mx-auto rounded-full border-4 border-amber-400 border-t-slate-900 animate-spin"></div>
+          <p class="text-sm font-extrabold text-slate-900">Analysing with Gemini AI…</p>
+          <p class="text-xs text-slate-500">Structuring UK trade details and SA103S categories.</p>
+        </div>`;
+    }
+
+    if (ui.logMode === 'invoice') {
+      if (ui.draftInvoice) {
+        return `${modeTabs}${renderInvoiceDraft(ui.draftInvoice)}`;
+      }
+      return `
+        ${modeTabs}
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-slate-900">Speak or type the job</h2>
+            <button type="button" onclick="SB.toggleRecording()"
+              class="px-3 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5 ${ui.isRecording ? 'bg-red-600 text-white pulse-ring' : 'bg-slate-900 text-amber-400'}">
+              <i data-lucide="${ui.isRecording ? 'square' : 'mic'}" class="w-3.5 h-3.5"></i>
+              <span>${ui.isRecording ? 'Stop Mic' : 'Start Mic'}</span>
+            </button>
+          </div>
+          <textarea id="voice-transcript" rows="5"
+            oninput="SB.setTranscript(this.value)"
+            placeholder="e.g. Fitted 12 closeboard fence panels and postcrete for Dave on Oak Lane. Labour £520, materials £680. Paid by bank transfer."
+            class="w-full rounded-xl border border-slate-300 p-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400">${esc(ui.transcript)}</textarea>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="SB.useSampleNote('sparky')"
+              class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700">
+              Sample: Sparky CIS job
+            </button>
+            <button type="button" onclick="SB.useSampleNote('fencer')"
+              class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700">
+              Sample: Fencing job
+            </button>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button type="button" onclick="SB.analyseTranscript()"
+              class="flex-1 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-sm font-extrabold flex items-center justify-center gap-2 shadow">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Extract Invoice</span>
+            </button>
+            <button type="button" onclick="SB.newBlankInvoice()"
+              class="px-3.5 py-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+              Manual
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">Tip: On iPhone/Android, you can also use your keyboard's built-in dictation mic inside the box above.</p>
+        </section>`;
+    }
+
+    if (ui.draftExpense) {
+      return `${modeTabs}${renderExpenseDraft(ui.draftExpense)}`;
+    }
+    return `
+      ${modeTabs}
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 text-center space-y-4 shadow-sm">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center">
+          <i data-lucide="camera" class="w-8 h-8"></i>
+        </div>
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Snap or upload a receipt</h2>
+          <p class="text-xs text-slate-600 mt-1">Photo is compressed on your phone before upload. Gemini extracts supplier, date, total &amp; suggests an SA103S box.</p>
+        </div>
+        <div class="space-y-2">
+          <button type="button" onclick="SB.triggerReceiptCamera()"
+            class="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-sm font-extrabold shadow">
+            Open Camera / Choose Photo
+          </button>
+          <button type="button" onclick="SB.newBlankExpense()"
+            class="w-full py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            Enter Expense Manually
+          </button>
+        </div>
+      </section>`;
+  }
+
+  function renderSourceBadge(source) {
+    if (source === 'live') {
+      return `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✨ Live Gemini AI</span>`;
+    }
+    if (source === 'fallback') {
+      return `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">⚡ Offline Preview — Check Fields</span>`;
+    }
+    return `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Manual Entry</span>`;
+  }
+
+  function renderInvoiceDraft(inv) {
+    return `
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-slate-500">Review Invoice · ${esc(formatInvoiceNumber(data.profile.nextInvoiceNum))}</p>
+            <div class="mt-1">${renderSourceBadge(inv.source)}</div>
+          </div>
+          <button type="button" onclick="SB.discardInvoiceDraft()" class="text-xs font-bold text-red-600 hover:underline">Discard</button>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Client Name</label>
+            <input type="text" value="${esc(inv.clientName)}" oninput="SB.updateInvField('clientName', this.value)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Site / Client Address</label>
+            <input type="text" value="${esc(inv.clientAddress || '')}" oninput="SB.updateInvField('clientAddress', this.value)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Status</label>
+              <select onchange="SB.updateInvField('status', this.value)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                <option value="unpaid" ${inv.status === 'unpaid' ? 'selected' : ''}>Unpaid</option>
+                <option value="paid" ${inv.status === 'paid' ? 'selected' : ''}>Paid (Cash Basis)</option>
+                <option value="quote" ${inv.status === 'quote' ? 'selected' : ''}>Quote</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">CIS Deduction</label>
+              <select onchange="SB.updateInvCis(this.value)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                <option value="0" ${inv.cisRate === 0 ? 'selected' : ''}>None (0%)</option>
+                <option value="20" ${inv.cisRate === 20 ? 'selected' : ''}>Registered (20%)</option>
+                <option value="30" ${inv.cisRate === 30 ? 'selected' : ''}>Unregistered (30%)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Invoice Date</label>
+            <input type="date" value="${esc(inv.issuedDate || todayISO())}" oninput="SB.updateInvField('issuedDate', this.value)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-200">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-extrabold text-slate-900">Line Items</p>
+            <button type="button" onclick="SB.addInvItem()" class="text-xs font-extrabold text-amber-700 hover:underline">+ Add Line</button>
+          </div>
+          ${inv.items.map((it, idx) => `
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2">
+              <div class="flex gap-2">
+                <input type="text" value="${esc(it.description)}" oninput="SB.updateInvItem(${idx}, 'description', this.value)"
+                  placeholder="Description"
+                  class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white" />
+                <button type="button" onclick="SB.removeInvItem(${idx})" class="px-2 rounded-lg text-slate-400 hover:text-red-600">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <select onchange="SB.updateInvItem(${idx}, 'item_type', this.value)"
+                  class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
+                  <option value="labour" ${it.item_type === 'labour' ? 'selected' : ''}>Labour</option>
+                  <option value="material" ${it.item_type === 'material' ? 'selected' : ''}>Material</option>
+                </select>
+                <input type="number" step="0.01" min="0.01" value="${esc(it.quantity)}" oninput="SB.updateInvItem(${idx}, 'quantity', this.value)"
+                  placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold tabular bg-white" />
+                <input type="number" step="0.01" min="0" value="${esc(it.unit_price)}" oninput="SB.updateInvItem(${idx}, 'unit_price', this.value)"
+                  placeholder="£ Price" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold tabular bg-white" />
+              </div>
+            </div>`).join('')}
+        </div>
+
+        <div class="rounded-xl bg-slate-900 text-white p-3 space-y-1 text-xs">
+          <div class="flex justify-between"><span class="text-slate-300">Labour</span><span id="draft-labour" class="tabular font-bold">${fmtGBP(inv.labourTotal)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-300">Materials</span><span id="draft-materials" class="tabular font-bold">${fmtGBP(inv.materialsTotal)}</span></div>
+          <div class="flex justify-between pt-1 border-t border-slate-700 font-extrabold text-sm">
+            <span>Gross (Box 9)</span><span id="draft-gross" class="tabular">${fmtGBP(inv.grossTotal)}</span>
+          </div>
+          <div id="draft-cis-row" class="${inv.cisRate > 0 ? 'flex' : 'hidden'} justify-between text-amber-300">
+            <span>CIS Deducted (<span id="draft-cis-rate">${inv.cisRate}</span>%)</span>
+            <span id="draft-cis-amt" class="tabular font-bold">-${fmtGBP(inv.cisDeducted)}</span>
+          </div>
+          <div class="flex justify-between text-emerald-400 font-extrabold text-sm">
+            <span>Net Payable</span><span id="draft-net" class="tabular">${fmtGBP(inv.netPayable)}</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Notes (optional)</label>
+          <input type="text" value="${esc(inv.notes || '')}" oninput="SB.updateInvField('notes', this.value)"
+            placeholder="e.g. Payment within 14 days by bank transfer"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="SB.saveDraftInvoice(false)"
+            class="py-3 rounded-xl border-2 border-slate-900 text-slate-900 text-xs font-extrabold hover:bg-slate-100">
+            Save to Records
+          </button>
+          <button type="button" onclick="SB.saveDraftInvoice(true)"
+            class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Save &amp; WhatsApp</span>
+          </button>
+        </div>
+      </section>`;
+  }
+
+  function renderExpenseDraft(exp) {
+    const dup = findDuplicateExpense(exp.supplier, exp.expenseDate, exp.totalAmount);
+    return `
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-slate-500">Review Receipt / Expense</p>
+            <div class="mt-1">${renderSourceBadge(exp.source)}</div>
+          </div>
+          <button type="button" onclick="SB.discardExpenseDraft()" class="text-xs font-bold text-red-600 hover:underline">Discard</button>
+        </div>
+
+        ${exp.thumb ? `
+          <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 max-h-44 flex justify-center">
+            <img src="${esc(exp.thumb)}" alt="Receipt preview" class="max-h-44 object-contain" />
+          </div>` : ''}
+
+        ${exp.flagDisallowable ? `
+          <div class="rounded-xl bg-red-50 border border-red-300 p-3 text-xs text-red-900 flex gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-red-600 mt-0.5"></i>
+            <span><strong>HMRC Warning:</strong> ${esc(exp.flagReason || 'Client entertaining / personal costs are typically not allowable. Adjust business % to 0% if unsure.')}</span>
+          </div>` : ''}
+
+        <div id="dup-warning" class="${dup ? '' : 'hidden'} rounded-xl bg-amber-50 border border-amber-300 p-2.5 text-xs text-amber-950 font-semibold">
+          ⚠️ Looks similar to an existing receipt from ${esc(dup ? dup.supplier : '')} on ${dup ? fmtDateUK(dup.expenseDate) : ''} for ${dup ? fmtGBP(dup.totalAmount) : ''}. Check before saving.
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Supplier</label>
+            <input type="text" value="${esc(exp.supplier)}" oninput="SB.updateExpField('supplier', this.value)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Receipt Date</label>
+              <input type="date" value="${esc(exp.expenseDate || todayISO())}" oninput="SB.updateExpField('expenseDate', this.value)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Total (£)</label>
+              <input type="number" step="0.01" min="0" value="${esc(exp.totalAmount)}" oninput="SB.updateExpField('totalAmount', this.value)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-extrabold tabular" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">SA103S Category</label>
+            <select onchange="SB.updateExpField('sa103sBox', this.value)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+              ${Object.entries(SA103S_BOXES).map(([box, info]) =>
+                `<option value="${box}" ${Number(exp.sa103sBox) === Number(box) ? 'selected' : ''}>Box ${box} — ${esc(info.label)}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Description</label>
+            <input type="text" value="${esc(exp.description || '')}" oninput="SB.updateExpField('description', this.value)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-[11px] font-bold text-slate-600">Business Use %</label>
+              <span id="draft-exp-allowable" class="text-xs font-extrabold text-emerald-700 tabular">Allowable: ${fmtGBP(exp.allowableAmount)}</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">
+              ${[100, 80, 50, 25, 0].map((pct) => `
+                <button type="button" onclick="SB.setExpPct(${pct})"
+                  class="exp-pct-btn py-1.5 rounded-lg text-xs font-extrabold border ${Number(exp.businessUsePct) === pct ? 'bg-slate-900 text-amber-400 border-slate-900' : 'bg-white text-slate-700 border-slate-300'}">
+                  ${pct}%
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <button type="button" onclick="SB.saveDraftExpense()"
+          class="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-sm font-extrabold shadow">
+          Save Receipt to Records
+        </button>
+      </section>`;
+  }
+
+  /* ---------- RENDER: TAX PACK ---------- */
+  function renderTaxPack() {
+    const ty = getTaxYearInfo();
+    const periods = getPeriods(ty, data.profile.quarterMode);
+    const activePeriod = periods.find((p) => p.id === ui.periodId) || periods[periods.length - 1];
+    const summary = computeSummary(activePeriod.start, activePeriod.end);
+    const fullYearSummary = computeSummary(ty.start, ty.end);
+    const tax = calculateTax(fullYearSummary.netProfit, fullYearSummary.box38, data.profile.taxRegion);
+
+    return `
+      <section class="space-y-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">SA103S Tax Pack (${esc(ty.label)})</h2>
+          <p class="text-xs text-slate-600">
+            ${data.profile.quarterMode === 'calendar' ? 'Calendar quarters' : 'Standard tax quarters (6 Apr start)'} ·
+            Period: <strong>${esc(activePeriod.sub)}</strong> · Update due: <strong>${esc(activePeriod.due)}</strong>
+          </p>
+        </div>
+
+        <div class="grid grid-cols-5 gap-1">
+          ${periods.map((p) => `
+            <button type="button" onclick="SB.setPeriod('${p.id}')"
+              class="py-2 rounded-xl text-[11px] font-extrabold border ${activePeriod.id === p.id ? 'bg-slate-900 text-amber-400 border-slate-900' : 'bg-white text-slate-700 border-slate-200'}">
+              ${esc(p.label)}
+            </button>`).join('')}
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="SB.downloadCSV()"
+            class="py-3 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Download CSV</span>
+          </button>
+          <button type="button" onclick="SB.printTaxPack()"
+            class="py-3 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>PDF / Print Pack</span>
+          </button>
+        </div>
+
+        ${summary.box9 > 0 && summary.box20 < 1000 ? `
+          <div class="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs text-blue-950">
+            <strong>£1,000 Trading Allowance check:</strong> Allowable expenses in this view are under £1,000 (${fmtGBP(summary.box20)}). Ask your accountant whether claiming the £1,000 trading allowance (Box 10.1) instead of Boxes 11–20 works out better.
+          </div>` : ''}
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="bg-slate-900 text-white px-3.5 py-2.5 flex justify-between text-xs font-extrabold">
+            <span>SA103S Box Summary</span>
+            <span>${esc(activePeriod.label)}</span>
+          </div>
+          <div class="divide-y divide-slate-100 text-xs">
+            <div class="px-3.5 py-2.5 flex justify-between font-extrabold bg-emerald-50/70">
+              <span>Box 9 — Gross Turnover (Paid)</span>
+              <span class="tabular text-emerald-800">${fmtGBP(summary.box9)}</span>
+            </div>
+            ${Object.entries(SA103S_BOXES).map(([b, info]) => {
+              const val = summary.boxes[b] || 0;
+              return `
+                <div class="px-3.5 py-2 flex justify-between items-center ${val > 0 ? 'text-slate-900' : 'text-slate-400'}">
+                  <span class="truncate pr-2"><strong>Box ${b}</strong> — ${esc(info.label)}</span>
+                  <span class="tabular font-bold shrink-0">${fmtGBP(val)}</span>
+                </div>`;
+            }).join('')}
+            <div class="px-3.5 py-2.5 flex justify-between font-extrabold bg-slate-100">
+              <span>Box 20 — Total Allowable Expenses</span>
+              <span class="tabular">${fmtGBP(summary.box20)}</span>
+            </div>
+            <div class="px-3.5 py-2.5 flex justify-between font-extrabold text-sm bg-white">
+              <span>Net Profit (${esc(activePeriod.label)})</span>
+              <span class="tabular">${fmtGBP(summary.netProfit)}</span>
+            </div>
+            <div class="px-3.5 py-2.5 flex justify-between font-extrabold bg-amber-50">
+              <span>Box 38 — CIS Deductions Taken</span>
+              <span class="tabular text-amber-900">${fmtGBP(summary.box38)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-1.5 text-xs shadow-sm">
+          <p class="font-extrabold text-slate-900">Full-Year Estimate (${esc(ty.label)} · ${data.profile.taxRegion === 'scotland' ? 'Scotland*' : 'Eng / Wales / NI'})</p>
+          <div class="flex justify-between"><span class="text-slate-600">Income Tax</span><span class="tabular font-bold">${fmtGBP(tax.incomeTax)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-600">Class 4 NI</span><span class="tabular font-bold">${fmtGBP(tax.class4)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-600">Less CIS Deducted</span><span class="tabular font-bold text-amber-700">-${fmtGBP(tax.cisDeducted)}</span></div>
+          <div class="flex justify-between pt-1.5 border-t border-slate-200 font-extrabold text-sm">
+            <span>Est. Remaining to Set Aside</span>
+            <span class="tabular text-slate-900">${fmtGBP(tax.netDue)}</span>
+          </div>
+          ${tax.cisRefund > 0 ? `<p class="text-[11px] font-bold text-emerald-700">Estimated CIS overpayment/refund credit: ${fmtGBP(tax.cisRefund)}</p>` : ''}
+          <p class="text-[10px] text-slate-500 pt-1">${esc(tax.class2Note)}.</p>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">Paid Income in ${esc(activePeriod.label)} (${summary.paidInvoices.length})</h3>
+          ${summary.paidInvoices.length === 0 ? `<p class="text-xs text-slate-500 bg-white rounded-xl p-3 border border-slate-200">No paid invoices in this period.</p>` :
+            summary.paidInvoices.map((i) => `
+              <button type="button" onclick="SB.openInvoiceDetail('${esc(i.id)}')"
+                class="w-full bg-white rounded-xl border border-slate-200 p-3 flex justify-between text-left text-xs">
+                <div>
+                  <p class="font-extrabold">${esc(i.invoiceNumber)} · ${esc(i.clientName)}</p>
+                  <p class="text-slate-500 mt-0.5">Paid ${fmtDateUK(i.paidDate || i.issuedDate)}${i.cisDeducted > 0 ? ` · CIS -${fmtGBP(i.cisDeducted)}` : ''}</p>
+                </div>
+                <span class="font-extrabold tabular text-emerald-700">${fmtGBP(i.grossTotal)}</span>
+              </button>`).join('')}
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">Expenses in ${esc(activePeriod.label)} (${summary.expensesInPeriod.length})</h3>
+          ${summary.expensesInPeriod.length === 0 ? `<p class="text-xs text-slate-500 bg-white rounded-xl p-3 border border-slate-200">No expenses in this period.</p>` :
+            summary.expensesInPeriod.map((e) => `
+              <button type="button" onclick="SB.openExpenseDetail('${esc(e.id)}')"
+                class="w-full bg-white rounded-xl border ${e.flagDisallowable ? 'border-red-300' : 'border-slate-200'} p-3 flex justify-between text-left text-xs">
+                <div class="min-w-0 pr-2">
+                  <p class="font-extrabold truncate">${esc(e.supplier)} ${e.flagDisallowable ? '<span class="text-red-600">· Flag</span>' : ''}</p>
+                  <p class="text-slate-500 truncate mt-0.5">Box ${e.sa103sBox} · ${fmtDateUK(e.expenseDate)} · ${e.businessUsePct}% bus.</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="font-extrabold tabular">${fmtGBP(e.allowableAmount)}</p>
+                  <p class="text-[10px] text-slate-400">of ${fmtGBP(e.totalAmount)}</p>
+                </div>
+              </button>`).join('')}
+        </div>
+
+        <p class="text-[10px] text-slate-500 leading-relaxed pb-2">
+          <strong>Disclaimer:</strong> SiteBooks is a digital recordkeeping tool — not tax advice or HMRC-recognised filing software. HMRC generally requires digital records to be kept for at least 5 years after the 31 January submission deadline. Pilot data is currently saved locally in this browser.
+        </p>
+      </section>`;
+  }
+
+  /* ---------- RENDER: SETTINGS ---------- */
+  function renderSettings() {
+    const p = data.profile;
+    return `
+      <section class="space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+          <h2 class="text-sm font-extrabold text-slate-900">Business &amp; Invoice Details</h2>
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Business / Trading Name</label>
+              <input type="text" value="${esc(p.businessName)}" onchange="SB.updateProfile('businessName', this.value)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Owner Name</label>
+                <input type="text" value="${esc(p.ownerName)}" onchange="SB.updateProfile('ownerName', this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Next Invoice #</label>
+                <input type="number" min="1" value="${esc(p.nextInvoiceNum)}" onchange="SB.updateProfile('nextInvoiceNum', Number(this.value) || 1)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold tabular" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Address</label>
+              <input type="text" value="${esc(p.address)}" onchange="SB.updateProfile('address', this.value)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Phone</label>
+                <input type="text" value="${esc(p.phone)}" onchange="SB.updateProfile('phone', this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Email</label>
+                <input type="email" value="${esc(p.email)}" onchange="SB.updateProfile('email', this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Sort Code</label>
+                <input type="text" value="${esc(p.sortCode)}" onchange="SB.updateProfile('sortCode', this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Account Number</label>
+                <input type="text" value="${esc(p.accountNumber)}" onchange="SB.updateProfile('accountNumber', this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+          <h2 class="text-sm font-extrabold text-slate-900">Tax Preferences</h2>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">UK Tax Region</label>
+            <select onchange="SB.updateProfile('taxRegion', this.value)"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+              <option value="england_wales_ni" ${p.taxRegion === 'england_wales_ni' ? 'selected' : ''}>England, Wales &amp; Northern Ireland</option>
+              <option value="scotland" ${p.taxRegion === 'scotland' ? 'selected' : ''}>Scotland (editable estimate bands*)</option>
+            </select>
+            ${p.taxRegion === 'scotland' ? `<p class="text-[11px] text-amber-800 mt-1">*Verify exact annual Scottish Income Tax thresholds against Revenue Scotland before relying on the estimate.</p>` : ''}
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Quarterly Update Cadence</label>
+            <select onchange="SB.updateProfile('quarterMode', this.value)"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+              <option value="standard" ${p.quarterMode === 'standard' ? 'selected' : ''}>Standard tax quarters (6 Apr start)</option>
+              <option value="calendar" ${p.quarterMode === 'calendar' ? 'selected' : ''}>Calendar quarters (1 Apr start)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-sm">
+          <h2 class="text-sm font-extrabold text-slate-900">Pilot Data (Local Browser)</h2>
+          <p class="text-xs text-slate-600">Receipts and invoices are saved on this device only (not synced to a cloud database yet).</p>
+          <div class="grid grid-cols-1 gap-2">
+            <button type="button" onclick="SB.downloadJsonBackup()"
+              class="py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 hover:bg-slate-50">
+              Download JSON Backup
+            </button>
+            <button type="button" onclick="SB.resetDemoData()"
+              class="py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900">
+              Reset to Spark &amp; Sons Demo Data
+            </button>
+            <button type="button" onclick="SB.clearAllData()"
+              class="py-2.5 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700">
+              Clear All Invoices &amp; Expenses
+            </button>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  function render() {
+    updateHeader();
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    if (ui.tab === 'van') main.innerHTML = renderVan();
+    else if (ui.tab === 'log') main.innerHTML = renderLog();
+    else if (ui.tab === 'tax') main.innerHTML = renderTaxPack();
+    else main.innerHTML = renderSettings();
+    refreshIcons();
+  }
+
+  /* ---------- PRINT / SHARE / EXPORT ---------- */
+  function buildWhatsAppText(inv) {
+    const p = data.profile;
+    const lines = [
+      `Hi ${inv.clientName},`,
+      ``,
+      `Here is ${inv.status === 'quote' ? 'your quote' : 'invoice'} ${inv.invoiceNumber} from ${p.businessName} (${fmtDateUK(inv.issuedDate)}):`,
+      ...inv.items.map((it) => `• ${it.description}: ${fmtGBP(it.line_total)}`),
+      ``,
+      `Gross Total: ${fmtGBP(inv.grossTotal)}`,
+    ];
+    if (inv.cisRate > 0) {
+      lines.push(`CIS Deduction (${inv.cisRate}%): -${fmtGBP(inv.cisDeducted)}`);
+      lines.push(`Net Payable: ${fmtGBP(inv.netPayable)}`);
+    }
+    if (inv.status !== 'paid' && inv.status !== 'quote' && p.sortCode && p.accountNumber) {
+      lines.push(``, `Bank details: ${p.bankAccountName || p.businessName} | Sort: ${p.sortCode} | Acc: ${p.accountNumber}`);
+    }
+    if (inv.status === 'paid') {
+      lines.push(``, `Status: PAID — thank you!`);
+    }
+    return lines.join('\n');
+  }
+
+  async function shareWhatsApp(inv) {
+    const text = buildWhatsAppText(inv);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${inv.invoiceNumber} - ${data.profile.businessName}`, text });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  function printInvoice(invId) {
+    const inv = data.invoices.find((i) => i.id === invId);
+    if (!inv) return;
+    const p = data.profile;
+    const area = document.getElementById('print-area');
+    area.innerHTML = `
+      <div style="font-family: Arial, sans-serif; color: #0f172a; max-width: 720px; margin: 0 auto;">
+        <div style="display:flex; justify-content:space-between; border-bottom: 3px solid #0f172a; padding-bottom: 14px; margin-bottom: 20px;">
+          <div>
+            <h1 style="margin:0; font-size:24px;">${esc(p.businessName)}</h1>
+            <p style="margin:4px 0 0; font-size:12px; color:#475569;">${esc(p.ownerName)}<br/>${esc(p.address)}<br/>${esc(p.phone)} · ${esc(p.email)}</p>
+          </div>
+          <div style="text-align:right;">
+            <p style="margin:0; font-size:20px; font-weight:800; text-transform:uppercase;">${esc(inv.status === 'quote' ? 'QUOTE' : 'INVOICE')}</p>
+            <p style="margin:4px 0 0; font-size:12px;"><strong>${esc(inv.invoiceNumber)}</strong><br/>Date: ${fmtDateUK(inv.issuedDate)}<br/>Status: ${esc(inv.status.toUpperCase())}</p>
+          </div>
+        </div>
+        <div style="margin-bottom:20px; font-size:13px;">
+          <p style="margin:0; color:#64748b; font-size:11px; text-transform:uppercase; font-weight:700;">Bill To</p>
+          <p style="margin:4px 0 0; font-weight:700;">${esc(inv.clientName)}</p>
+          ${inv.clientAddress ? `<p style="margin:2px 0 0; color:#334155;">${esc(inv.clientAddress)}</p>` : ''}
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:20px;">
+          <thead>
+            <tr style="background:#f1f5f9; text-align:left;">
+              <th style="padding:8px; border-bottom:1px solid #cbd5e1;">Description</th>
+              <th style="padding:8px; border-bottom:1px solid #cbd5e1;">Type</th>
+              <th style="padding:8px; border-bottom:1px solid #cbd5e1; text-align:right;">Qty</th>
+              <th style="padding:8px; border-bottom:1px solid #cbd5e1; text-align:right;">Unit</th>
+              <th style="padding:8px; border-bottom:1px solid #cbd5e1; text-align:right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${inv.items.map((it) => `
+              <tr>
+                <td style="padding:8px; border-bottom:1px solid #e2e8f0;">${esc(it.description)}</td>
+                <td style="padding:8px; border-bottom:1px solid #e2e8f0; text-transform:capitalize;">${esc(it.item_type)}</td>
+                <td style="padding:8px; border-bottom:1px solid #e2e8f0; text-align:right;">${esc(it.quantity)}</td>
+                <td style="padding:8px; border-bottom:1px solid #e2e8f0; text-align:right;">${fmtGBP(it.unit_price)}</td>
+                <td style="padding:8px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:700;">${fmtGBP(it.line_total)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+        <div style="margin-left:auto; max-width:260px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between; padding:4px 0;"><span>Gross Total</span><strong>${fmtGBP(inv.grossTotal)}</strong></div>
+          ${inv.cisRate > 0 ? `<div style="display:flex; justify-content:space-between; padding:4px 0; color:#b45309;"><span>CIS Deduction (${inv.cisRate}%)</span><strong>-${fmtGBP(inv.cisDeducted)}</strong></div>` : ''}
+          <div style="display:flex; justify-content:space-between; padding:8px 0; border-top:2px solid #0f172a; font-size:16px; font-weight:800;">
+            <span>${inv.status === 'paid' ? 'Paid Total' : 'Amount Due'}</span><span>${fmtGBP(inv.netPayable)}</span>
+          </div>
+        </div>
+        <div style="margin-top:26px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; font-size:12px;">
+          <strong>Bank Details:</strong> ${esc(p.bankAccountName || p.businessName)} · Sort Code: ${esc(p.sortCode)} · Account: ${esc(p.accountNumber)}
+          ${inv.notes ? `<br/><br/><strong>Notes:</strong> ${esc(inv.notes)}` : ''}
+        </div>
+      </div>`;
+    window.print();
+  }
+
+  function csvCell(v) {
+    let s = String(v ?? '');
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+
+  function downloadCSV() {
+    const ty = getTaxYearInfo();
+    const periods = getPeriods(ty, data.profile.quarterMode);
+    const activePeriod = periods.find((p) => p.id === ui.periodId) || periods[periods.length - 1];
+    const summary = computeSummary(activePeriod.start, activePeriod.end);
+
+    const rows = [
+      ['Date', 'Type', 'SA103S_Box', 'Category', 'Counterparty', 'Reference', 'Description', 'Gross_GBP', 'CIS_GBP', 'Business_Pct', 'Allowable_GBP', 'Flag'].map(csvCell).join(','),
+    ];
+
+    summary.paidInvoices.forEach((i) => {
+      rows.push([
+        i.paidDate || i.issuedDate,
+        'Income',
+        '9',
+        'Turnover (Gross before CIS)',
+        i.clientName,
+        i.invoiceNumber,
+        i.items.map((it) => it.description).join('; '),
+        round2(i.grossTotal).toFixed(2),
+        round2(i.cisDeducted).toFixed(2),
+        '100',
+        round2(i.grossTotal).toFixed(2),
+        i.cisRate > 0 ? `CIS ${i.cisRate}% (Box 38)` : '',
+      ].map(csvCell).join(','));
+    });
+
+    summary.expensesInPeriod.forEach((e) => {
+      const info = SA103S_BOXES[e.sa103sBox] || SA103S_BOXES[19];
+      rows.push([
+        e.expenseDate,
+        'Expense',
+        String(e.sa103sBox),
+        info.label,
+        e.supplier,
+        e.id,
+        e.description,
+        round2(e.totalAmount).toFixed(2),
+        '0.00',
+        String(e.businessUsePct),
+        round2(e.allowableAmount).toFixed(2),
+        e.flagDisallowable ? 'FLAG: Check allowability' : '',
+      ].map(csvCell).join(','));
+    });
+
+    const blob = new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sitebooks-sa103s-${ty.label.replace('/', '-')}-${activePeriod.id}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Downloaded ${activePeriod.label} CSV spreadsheet.`);
+  }
+
+  function printTaxPack() {
+    const ty = getTaxYearInfo();
+    const periods = getPeriods(ty, data.profile.quarterMode);
+    const activePeriod = periods.find((p) => p.id === ui.periodId) || periods[periods.length - 1];
+    const summary = computeSummary(activePeriod.start, activePeriod.end);
+    const area = document.getElementById('print-area');
+    area.innerHTML = `
+      <div style="font-family: Arial, sans-serif; color: #0f172a; max-width: 760px; margin: 0 auto;">
+        <h1 style="margin:0;">${esc(data.profile.businessName)} — Accountant Pack</h1>
+        <p style="margin:4px 0 16px; font-size:12px; color:#475569;">
+          Tax Year ${esc(ty.label)} · ${esc(activePeriod.label)} (${esc(activePeriod.sub)}) · Generated ${fmtDateUK(todayISO())}
+        </p>
+        <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:20px;">
+          <thead><tr style="background:#0f172a; color:#fff;"><th style="padding:8px; text-align:left;">SA103S Box</th><th style="padding:8px; text-align:right;">Amount (GBP)</th></tr></thead>
+          <tbody>
+            <tr><td style="padding:7px; border-bottom:1px solid #e2e8f0;"><strong>Box 9</strong> — Gross Turnover (Paid, before CIS)</td><td style="padding:7px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:700;">${fmtGBP(summary.box9)}</td></tr>
+            ${Object.entries(SA103S_BOXES).map(([b, info]) => `
+              <tr><td style="padding:6px 7px; border-bottom:1px solid #e2e8f0;">Box ${b} — ${esc(info.label)}</td><td style="padding:6px 7px; border-bottom:1px solid #e2e8f0; text-align:right;">${fmtGBP(summary.boxes[b] || 0)}</td></tr>`).join('')}
+            <tr style="background:#f1f5f9;"><td style="padding:7px;"><strong>Box 20</strong> — Total Allowable Expenses</td><td style="padding:7px; text-align:right; font-weight:700;">${fmtGBP(summary.box20)}</td></tr>
+            <tr><td style="padding:7px; border-bottom:1px solid #cbd5e1;"><strong>Net Profit</strong></td><td style="padding:7px; border-bottom:1px solid #cbd5e1; text-align:right; font-weight:800;">${fmtGBP(summary.netProfit)}</td></tr>
+            <tr style="background:#fffbeb;"><td style="padding:7px;"><strong>Box 38</strong> — CIS Deductions Taken</td><td style="padding:7px; text-align:right; font-weight:700;">${fmtGBP(summary.box38)}</td></tr>
+          </tbody>
+        </table>
+        <h2 style="font-size:14px; margin:16px 0 6px;">Itemised Paid Income (${summary.paidInvoices.length})</h2>
+        <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:16px;">
+          <thead><tr style="background:#f1f5f9;"><th style="padding:6px; text-align:left;">Date Paid</th><th style="padding:6px; text-align:left;">Invoice</th><th style="padding:6px; text-align:left;">Client</th><th style="padding:6px; text-align:right;">Gross</th><th style="padding:6px; text-align:right;">CIS</th></tr></thead>
+          <tbody>
+            ${summary.paidInvoices.map((i) => `<tr><td style="padding:6px; border-bottom:1px solid #e2e8f0;">${fmtDateUK(i.paidDate || i.issuedDate)}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0;">${esc(i.invoiceNumber)}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0;">${esc(i.clientName)}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0; text-align:right;">${fmtGBP(i.grossTotal)}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0; text-align:right;">${fmtGBP(i.cisDeducted)}</td></tr>`).join('') || '<tr><td colspan="5" style="padding:6px;">None</td></tr>'}
+          </tbody>
+        </table>
+        <h2 style="font-size:14px; margin:16px 0 6px;">Itemised Expenses (${summary.expensesInPeriod.length})</h2>
+        <table style="width:100%; border-collapse:collapse; font-size:11px;">
+          <thead><tr style="background:#f1f5f9;"><th style="padding:6px; text-align:left;">Date</th><th style="padding:6px; text-align:left;">Supplier</th><th style="padding:6px; text-align:left;">Box</th><th style="padding:6px; text-align:right;">Total</th><th style="padding:6px; text-align:right;">Bus. %</th><th style="padding:6px; text-align:right;">Allowable</th></tr></thead>
+          <tbody>
+            ${summary.expensesInPeriod.map((e) => `<tr><td style="padding:6px; border-bottom:1px solid #e2e8f0;">${fmtDateUK(e.expenseDate)}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0;">${esc(e.supplier)}${e.flagDisallowable ? ' (FLAG)' : ''}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0;">Box ${e.sa103sBox}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0; text-align:right;">${fmtGBP(e.totalAmount)}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0; text-align:right;">${e.businessUsePct}%</td><td style="padding:6px; border-bottom:1px solid #e2e8f0; text-align:right;">${fmtGBP(e.allowableAmount)}</td></tr>`).join('') || '<tr><td colspan="6" style="padding:6px;">None</td></tr>'}
+          </tbody>
+        </table>
+        <p style="margin-top:20px; font-size:10px; color:#64748b;">Prepared with SiteBooks — digital recordkeeping tool only (not tax advice or HMRC-recognised filing software). Confirm all figures with your accountant before filing.</p>
+      </div>`;
+    window.print();
+  }
+
+  /* ---------- PUBLIC ACTIONS ---------- */
+  window.SB = {
+    setTab(tab) {
+      ui.tab = tab;
+      render();
+      window.scrollTo({ top: 0 });
+    },
+    setLogMode(mode) {
+      ui.logMode = mode;
+      render();
+    },
+    setPeriod(pid) {
+      ui.periodId = pid;
+      render();
+    },
+    startVoiceLog() {
+      ui.tab = 'log';
+      ui.logMode = 'invoice';
+      render();
+    },
+    triggerReceiptCamera() {
+      const inp = document.getElementById('receipt-file-input');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    },
+    setTranscript(val) {
+      ui.transcript = val;
+    },
+    useSampleNote(kind) {
+      if (kind === 'sparky') {
+        ui.transcript = 'First fix rewire on two-bed flat for Carter Developments, 24 High Road. CIS registered 20 percent. Labour £950 and cable and back boxes £420. Unpaid.';
+      } else {
+        ui.transcript = 'Installed 12 closeboard fence panels 6x8 and postcrete for Dave on Oak Lane. Labour £520, materials £680. Paid by bank transfer.';
+      }
+      render();
+    },
+    toggleRecording() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Live mic isn’t supported in this browser — use your keyboard mic or type.');
+        return;
+      }
+      if (ui.isRecording && recognition) {
+        recognition.stop();
+        return;
+      }
+      try {
+        recognition = new SpeechRec();
+        recognition.lang = 'en-GB';
+        recognition.continuous = true;
+        recognition.interimResults = false;
+        recognition.onstart = () => {
+          ui.isRecording = true;
+          render();
+        };
+        recognition.onresult = (event) => {
+          let chunk = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            chunk += event.results[i][0].transcript + ' ';
+          }
+          ui.transcript = (ui.transcript + ' ' + chunk).trim();
+          const ta = document.getElementById('voice-transcript');
+          if (ta) ta.value = ui.transcript;
+        };
+        recognition.onerror = () => {
+          ui.isRecording = false;
+          showToast('Mic stopped — check microphone permission.');
+          render();
+        };
+        recognition.onend = () => {
+          ui.isRecording = false;
+          render();
+        };
+        recognition.start();
+      } catch {
+        ui.isRecording = false;
+        showToast('Could not start microphone.');
+        render();
+      }
+    },
+
+    async analyseTranscript() {
+      const text = (ui.transcript || '').trim();
+      if (!text) {
+        showToast('Speak or type the job details first.');
+        return;
+      }
+      if (ui.isRecording && recognition) recognition.stop();
+
+      ui.isLoadingAI = true;
+      render();
+      try {
+        const res = await callSiteBooksAI('invoice', { transcript: text });
+        ui.draftInvoice = recomputeInvoiceTotals({
+          source: 'live',
+          clientName: res.client_name || 'Customer',
+          clientAddress: res.client_address || '',
+          status: res.status || 'unpaid',
+          cisRate: res.cis_rate || 0,
+          items: Array.isArray(res.items) && res.items.length
+            ? res.items
+            : [{ description: text.slice(0, 80), item_type: 'labour', quantity: 1, unit_price: 0, line_total: 0 }],
+          notes: res.notes || '',
+          rawTranscript: text,
+          issuedDate: todayISO(),
+        });
+        showToast('✨ Extracted with live Gemini AI.');
+      } catch (err) {
+        ui.draftInvoice = offlineParseInvoice(text);
+        showToast(`Offline preview used (${err.message}).`);
+      } finally {
+        ui.isLoadingAI = false;
+        render();
+      }
+    },
+
+    async handleReceiptFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      ui.tab = 'log';
+      ui.logMode = 'receipt';
+
+      let compressed;
+      let thumb = '';
+      try {
+        compressed = await compressImage(file, 1400, 0.78);
+        const small = await compressImage(file, 340, 0.55);
+        thumb = small.dataUrl;
+      } catch (err) {
+        showToast(err.message || 'Could not read that photo.');
+        return;
+      }
+
+      ui.isLoadingAI = true;
+      render();
+      try {
+        const res = await callSiteBooksAI('receipt', {
+          imageBase64: compressed.base64,
+          mimeType: compressed.mimeType,
+        });
+        const flag = Boolean(res.flag_disallowable);
+        const total = nonNeg2(res.total_amount);
+        const pct = flag ? 0 : 100;
+        ui.draftExpense = {
+          source: 'live',
+          supplier: res.supplier || 'Unknown Supplier',
+          expenseDate: res.expense_date || todayISO(),
+          description: res.description || '',
+          totalAmount: total,
+          vatAmount: nonNeg2(res.vat_amount),
+          sa103sBox: res.sa103s_box >= 11 && res.sa103s_box <= 19 ? res.sa103s_box : 19,
+          businessUsePct: pct,
+          allowableAmount: round2(total * (pct / 100)),
+          flagDisallowable: flag,
+          flagReason: res.flag_reason || '',
+          confidence: res.confidence || 0,
+          thumb,
+        };
+        showToast('✨ Receipt read with live Gemini AI.');
+      } catch (err) {
+        const fallback = offlineParseReceipt(file.name);
+        fallback.thumb = thumb;
+        ui.draftExpense = fallback;
+        showToast(`Offline preview used (${err.message}).`);
+      } finally {
+        ui.isLoadingAI = false;
+        render();
+      }
+    },
+
+    newBlankInvoice() {
+      ui.draftInvoice = recomputeInvoiceTotals({
+        source: 'manual',
+        clientName: '',
+        clientAddress: '',
+        status: 'unpaid',
+        cisRate: 0,
+        items: [{ description: '', item_type: 'labour', quantity: 1, unit_price: 0, line_total: 0 }],
+        notes: '',
+        issuedDate: todayISO(),
+      });
+      render();
+    },
+    discardInvoiceDraft() {
+      ui.draftInvoice = null;
+      render();
+    },
+    updateInvField(key, val) {
+      if (!ui.draftInvoice) return;
+      ui.draftInvoice[key] = val;
+    },
+    updateInvCis(val) {
+      if (!ui.draftInvoice) return;
+      ui.draftInvoice.cisRate = Number(val) || 0;
+      recomputeInvoiceTotals(ui.draftInvoice);
+      this.refreshDraftInvoiceTotals();
+    },
+    updateInvItem(idx, key, val) {
+      if (!ui.draftInvoice || !ui.draftInvoice.items[idx]) return;
+      ui.draftInvoice.items[idx][key] = key === 'quantity' || key === 'unit_price' ? Number(val) || 0 : val;
+      recomputeInvoiceTotals(ui.draftInvoice);
+      this.refreshDraftInvoiceTotals();
+    },
+    addInvItem() {
+      if (!ui.draftInvoice) return;
+      ui.draftInvoice.items.push({ description: '', item_type: 'material', quantity: 1, unit_price: 0, line_total: 0 });
+      render();
+    },
+    removeInvItem(idx) {
+      if (!ui.draftInvoice || ui.draftInvoice.items.length <= 1) return;
+      ui.draftInvoice.items.splice(idx, 1);
+      recomputeInvoiceTotals(ui.draftInvoice);
+      render();
+    },
+    refreshDraftInvoiceTotals() {
+      const inv = ui.draftInvoice;
+      if (!inv) return;
+      const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      set('draft-labour', fmtGBP(inv.labourTotal));
+      set('draft-materials', fmtGBP(inv.materialsTotal));
+      set('draft-gross', fmtGBP(inv.grossTotal));
+      set('draft-cis-rate', String(inv.cisRate));
+      set('draft-cis-amt', `-${fmtGBP(inv.cisDeducted)}`);
+      set('draft-net', fmtGBP(inv.netPayable));
+      const row = document.getElementById('draft-cis-row');
+      if (row) {
+        row.classList.toggle('hidden', inv.cisRate <= 0);
+        row.classList.toggle('flex', inv.cisRate > 0);
+      }
+    },
+    saveDraftInvoice(andShare) {
+      const inv = ui.draftInvoice;
+      if (!inv) return;
+      if (!inv.clientName.trim()) {
+        showToast('Enter a client name before saving.');
+        return;
+      }
+      recomputeInvoiceTotals(inv);
+      const record = {
+        id: uid('inv'),
+        invoiceNumber: formatInvoiceNumber(data.profile.nextInvoiceNum),
+        clientName: inv.clientName.trim(),
+        clientAddress: (inv.clientAddress || '').trim(),
+        status: inv.status,
+        issuedDate: inv.issuedDate || todayISO(),
+        paidDate: inv.status === 'paid' ? (inv.issuedDate || todayISO()) : '',
+        cisRate: inv.cisRate,
+        items: inv.items,
+        labourTotal: inv.labourTotal,
+        materialsTotal: inv.materialsTotal,
+        grossTotal: inv.grossTotal,
+        cisDeducted: inv.cisDeducted,
+        netPayable: inv.netPayable,
+        notes: (inv.notes || '').trim(),
+      };
+      data.invoices.unshift(record);
+      data.profile.nextInvoiceNum = (Number(data.profile.nextInvoiceNum) || 1) + 1;
+      saveState();
+      ui.draftInvoice = null;
+      ui.transcript = '';
+      ui.tab = 'van';
+      render();
+      showToast(`Saved ${record.invoiceNumber}.`);
+      if (andShare) shareWhatsApp(record);
+    },
+
+    newBlankExpense() {
+      ui.draftExpense = {
+        source: 'manual',
+        supplier: '',
+        expenseDate: todayISO(),
+        description: '',
+        totalAmount: 0,
+        vatAmount: 0,
+        sa103sBox: 11,
+        businessUsePct: 100,
+        allowableAmount: 0,
+        flagDisallowable: false,
+        flagReason: '',
+        thumb: '',
+      };
+      render();
+    },
+    discardExpenseDraft() {
+      ui.draftExpense = null;
+      render();
+    },
+    updateExpField(key, val) {
+      if (!ui.draftExpense) return;
+      if (key === 'totalAmount' || key === 'sa103sBox') {
+        ui.draftExpense[key] = Number(val) || 0;
+      } else {
+        ui.draftExpense[key] = val;
+      }
+      ui.draftExpense.allowableAmount = round2(
+        nonNeg2(ui.draftExpense.totalAmount) * (Number(ui.draftExpense.businessUsePct) / 100)
+      );
+      const allowEl = document.getElementById('draft-exp-allowable');
+      if (allowEl) allowEl.textContent = `Allowable: ${fmtGBP(ui.draftExpense.allowableAmount)}`;
+
+      const dup = findDuplicateExpense(ui.draftExpense.supplier, ui.draftExpense.expenseDate, ui.draftExpense.totalAmount);
+      const dupEl = document.getElementById('dup-warning');
+      if (dupEl) {
+        if (dup) {
+          dupEl.textContent = `⚠️ Looks similar to an existing receipt from ${dup.supplier} on ${fmtDateUK(dup.expenseDate)} for ${fmtGBP(dup.totalAmount)}. Check before saving.`;
+          dupEl.classList.remove('hidden');
+        } else {
+          dupEl.classList.add('hidden');
+        }
+      }
+    },
+    setExpPct(pct) {
+      if (!ui.draftExpense) return;
+      ui.draftExpense.businessUsePct = pct;
+      ui.draftExpense.allowableAmount = round2(nonNeg2(ui.draftExpense.totalAmount) * (pct / 100));
+      render();
+    },
+    saveDraftExpense() {
+      const exp = ui.draftExpense;
+      if (!exp) return;
+      if (!String(exp.supplier || '').trim()) {
+        showToast('Enter a supplier name before saving.');
+        return;
+      }
+      const total = nonNeg2(exp.totalAmount);
+      const pct = Math.min(100, Math.max(0, Number(exp.businessUsePct) || 0));
+      const record = {
+        id: uid('exp'),
+        supplier: exp.supplier.trim(),
+        expenseDate: exp.expenseDate || todayISO(),
+        description: (exp.description || '').trim(),
+        sa103sBox: exp.sa103sBox >= 11 && exp.sa103sBox <= 19 ? Number(exp.sa103sBox) : 19,
+        totalAmount: total,
+        vatAmount: nonNeg2(exp.vatAmount),
+        businessUsePct: pct,
+        allowableAmount: round2(total * (pct / 100)),
+        flagDisallowable: Boolean(exp.flagDisallowable),
+        flagReason: exp.flagReason || '',
+        source: exp.source,
+        thumb: exp.thumb || '',
+      };
+      data.expenses.unshift(record);
+      saveState();
+      ui.draftExpense = null;
+      ui.tab = 'van';
+      render();
+      showToast(`Saved ${record.supplier} (Box ${record.sa103sBox}).`);
+    },
+
+    markInvoicePaid(id) {
+      const inv = data.invoices.find((i) => i.id === id);
+      if (!inv) return;
+      inv.status = 'paid';
+      inv.paidDate = todayISO();
+      saveState();
+      render();
+      showToast(`${inv.invoiceNumber} marked Paid — logged in Box 9.`);
+    },
+
+    openInvoiceDetail(id) {
+      const inv = data.invoices.find((i) => i.id === id);
+      if (!inv) return;
+      const card = document.getElementById('detail-modal-card');
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-slate-500">${esc(inv.invoiceNumber)} · ${esc(inv.status.toUpperCase())}</p>
+            <h3 class="text-lg font-extrabold text-slate-900">${esc(inv.clientName)}</h3>
+            <p class="text-xs text-slate-500">${fmtDateUK(inv.issuedDate)}${inv.paidDate ? ` · Paid ${fmtDateUK(inv.paidDate)}` : ''}</p>
+          </div>
+          <button type="button" onclick="SB.closeDetailModal()" class="p-1 text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="space-y-1.5 text-xs border-y border-slate-200 py-3">
+          ${inv.items.map((it) => `<div class="flex justify-between gap-2"><span>${esc(it.description)} (${esc(it.item_type)})</span><strong class="tabular">${fmtGBP(it.line_total)}</strong></div>`).join('')}
+        </div>
+        <div class="space-y-1 text-xs">
+          <div class="flex justify-between"><span>Gross Total (Box 9)</span><strong class="tabular">${fmtGBP(inv.grossTotal)}</strong></div>
+          ${inv.cisRate > 0 ? `<div class="flex justify-between text-amber-700"><span>CIS Deduction (${inv.cisRate}%)</span><strong class="tabular">-${fmtGBP(inv.cisDeducted)}</strong></div>` : ''}
+          <div class="flex justify-between text-sm font-extrabold"><span>Net Payable</span><span class="tabular">${fmtGBP(inv.netPayable)}</span></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="SB.printInvoiceById('${esc(inv.id)}')" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">PDF / Print</button>
+          <button type="button" onclick="SB.shareInvoiceById('${esc(inv.id)}')" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">WhatsApp</button>
+        </div>
+        ${inv.status !== 'paid' ? `<button type="button" onclick="SB.markInvoicePaid('${esc(inv.id)}'); SB.closeDetailModal();" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-900 text-xs font-extrabold">Mark as Paid Today</button>` : ''}
+        <button type="button" onclick="SB.deleteInvoice('${esc(inv.id)}')" class="w-full py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50">Delete Invoice</button>`;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      refreshIcons();
+    },
+    openExpenseDetail(id) {
+      const exp = data.expenses.find((e) => e.id === id);
+      if (!exp) return;
+      const info = SA103S_BOXES[exp.sa103sBox] || SA103S_BOXES[19];
+      const card = document.getElementById('detail-modal-card');
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-slate-500">Box ${exp.sa103sBox} — ${esc(info.short)}</p>
+            <h3 class="text-lg font-extrabold text-slate-900">${esc(exp.supplier)}</h3>
+            <p class="text-xs text-slate-500">${fmtDateUK(exp.expenseDate)}</p>
+          </div>
+          <button type="button" onclick="SB.closeDetailModal()" class="p-1 text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        ${exp.thumb ? `<img src="${esc(exp.thumb)}" alt="Receipt" class="w-full max-h-56 object-contain rounded-xl border border-slate-200 bg-slate-100" />` : ''}
+        ${exp.flagDisallowable ? `<div class="rounded-xl bg-red-50 border border-red-200 p-2.5 text-xs text-red-900">${esc(exp.flagReason || 'Flagged for review before claiming.')}</div>` : ''}
+        <p class="text-xs text-slate-700">${esc(exp.description || '—')}</p>
+        <div class="space-y-1 text-xs border-y border-slate-200 py-2.5">
+          <div class="flex justify-between"><span>Receipt Total</span><strong class="tabular">${fmtGBP(exp.totalAmount)}</strong></div>
+          <div class="flex justify-between"><span>Business Use</span><strong>${exp.businessUsePct}%</strong></div>
+          <div class="flex justify-between text-sm font-extrabold"><span>Allowable Amount</span><span class="tabular">${fmtGBP(exp.allowableAmount)}</span></div>
+        </div>
+        <button type="button" onclick="SB.deleteExpense('${esc(exp.id)}')" class="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-xs font-extrabold">Delete Expense</button>`;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      refreshIcons();
+    },
+    closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    },
+    printInvoiceById(id) {
+      printInvoice(id);
+    },
+    shareInvoiceById(id) {
+      const inv = data.invoices.find((i) => i.id === id);
+      if (inv) shareWhatsApp(inv);
+    },
+    deleteInvoice(id) {
+      if (!window.confirm('Delete this invoice?')) return;
+      data.invoices = data.invoices.filter((i) => i.id !== id);
+      saveState();
+      this.closeDetailModal();
+      render();
+      showToast('Invoice deleted.');
+    },
+    deleteExpense(id) {
+      if (!window.confirm('Delete this expense?')) return;
+      data.expenses = data.expenses.filter((e) => e.id !== id);
+      saveState();
+      this.closeDetailModal();
+      render();
+      showToast('Expense deleted.');
+    },
+
+    downloadCSV,
+    printTaxPack,
+
+    updateProfile(key, val) {
+      data.profile[key] = val;
+      saveState();
+      render();
+      showToast('Settings saved.');
+    },
+    downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sitebooks-backup-${todayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    },
+    resetDemoData() {
+      if (!window.confirm('Replace current records with Spark & Sons demo data?')) return;
+      data = makeSeedData();
+      saveState();
+      render();
+      showToast('Demo data restored.');
+    },
+    clearAllData() {
+      if (!window.confirm('Delete ALL invoices and expenses saved on this phone?')) return;
+      data.invoices = [];
+      data.expenses = [];
+      data.profile.nextInvoiceNum = 1;
+      saveState();
+      render();
+      showToast('All records cleared.');
+    },
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
