@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>CutTrack</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #09090b;
+      background-image: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.10), transparent 48%);
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .ring-transition { transition: stroke-dashoffset 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .bar-transition { transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+    @keyframes snapGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.45), 0 8px 20px rgba(0, 0, 0, 0.5); }
+      50% { box-shadow: 0 0 30px rgba(52, 211, 153, 0.8), 0 8px 24px rgba(16, 185, 129, 0.35); }
+    }
+    .snap-btn {
+      background: linear-gradient(135deg, #10b981 0%, #34d399 50%, #059669 100%);
+      animation: snapGlow 2.6s ease-in-out infinite;
+      transition: transform 0.12s ease;
+    }
+    .snap-btn:active { transform: scale(0.95); }
+
+    @keyframes goalPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.03); box-shadow: 0 0 24px rgba(56, 189, 248, 0.45); }
+      100% { transform: scale(1); }
+    }
+    .goal-pop { animation: goalPop 0.6s ease-out; }
+
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, -18px) scale(0.95); }
+      15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -12px) scale(0.96); }
+    }
+    .toast-anim { animation: toastIn 2.8s ease-in-out forwards; }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-32">
+  <canvas id="confettiCanvas"></canvas>
+  <div id="toastBanner" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[110] bg-zinc-900/95 border border-emerald-500/40 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl whitespace-nowrap"></div>
+
+  <div class="max-w-md mx-auto px-4 pt-5 space-y-4">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-black tracking-tight text-white">Cut<span class="text-emerald-400">Track</span></h1>
+        <p id="dailyQuote" class="text-xs font-medium text-emerald-400/90">Lock in today.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openHistory()" class="text-xs font-semibold bg-zinc-900/90 border border-zinc-800 px-3 py-1.5 rounded-full text-zinc-300 hover:text-white active:scale-95 transition">
+          History
+        </button>
+        <button onclick="openSettings()" class="text-xs font-semibold bg-zinc-900/90 border border-zinc-800 px-3 py-1.5 rounded-full text-zinc-300 hover:text-white active:scale-95 transition">
+          Settings
+        </button>
+      </div>
+    </header>
+
+    <!-- Streak + Cheat Day Shield -->
+    <section class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3 shadow-lg">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-xl">🔥</div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span id="streakCount" class="text-xl font-black text-white">0</span>
+              <span class="text-xs font-semibold text-zinc-400">Day Streak</span>
+              <span id="shieldBadge" class="hidden text-[10px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-full">🛡️ Shielded</span>
+            </div>
+            <p id="streakSub" class="text-[11px] text-zinc-500">Log your first meal to start your streak</p>
+          </div>
+        </div>
+        <button id="cheatDayBtn" onclick="openCheatModal()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 active:scale-95 transition">
+          Cheat Day (1/1)
+        </button>
+      </div>
+      <div id="weekStrip" class="grid grid-cols-7 gap-1.5 text-center pt-1"></div>
+    </section>
+
+    <!-- Main Calorie Ring -->
+    <section class="bg-gradient-to-br from-zinc-900 via-zinc-900 to-emerald-950/30 border border-zinc-800 rounded-2xl p-5 flex items-center justify-between shadow-lg">
+      <div>
+        <p class="text-[11px] uppercase tracking-wider text-zinc-400 font-bold">Remaining Today</p>
+        <p id="calsRemaining" class="text-5xl font-black text-white mt-1 tabular-nums tracking-tight">2,100</p>
+        <p id="calsSub" class="text-xs text-zinc-400 mt-1.5 font-medium">0 eaten · 2,100 goal</p>
+      </div>
+      <div class="relative w-24 h-24">
+        <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="42" stroke="#27272a" stroke-width="10" fill="none" />
+          <circle id="calRing" class="ring-transition" cx="50" cy="50" r="42" stroke="#10b981" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89" />
+        </svg>
+        <div class="absolute inset-0 flex items-center justify-center">
+          <span id="calPct" class="text-sm font-extrabold text-white">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Protein Target + Carbs & Fat -->
+    <section id="proteinCard" class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-2.5 shadow-lg transition">
+      <div class="flex justify-between items-baseline">
+        <span class="text-sm font-bold text-white">Protein Target</span>
+        <span id="proteinText" class="text-xs font-bold text-emerald-400">0g / 160g</span>
+      </div>
+      <div class="w-full h-3 bg-zinc-800 rounded-full overflow-hidden">
+        <div id="proteinBar" class="bar-transition h-full bg-gradient-to-r from-emerald-500 to-teal-300 rounded-full" style="width: 0%"></div>
+      </div>
+      <div class="flex items-center justify-between pt-0.5 text-[11px]">
+        <p id="proteinLeft" class="text-zinc-400">160g to go</p>
+        <div class="flex items-center gap-3 text-zinc-400 tabular-nums">
+          <span>Carbs: <strong id="carbsTotal" class="text-amber-300 font-bold">0g</strong></span>
+          <span>Fat: <strong id="fatTotal" class="text-rose-300 font-bold">0g</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Water Intake -->
+    <section id="waterCard" class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3 shadow-lg transition">
+      <div class="flex justify-between items-baseline">
+        <span class="text-sm font-bold text-white">Water Intake</span>
+        <span id="waterText" class="text-xs font-bold text-sky-400">0.0L / 3.0L</span>
+      </div>
+      <div class="w-full h-3 bg-zinc-800 rounded-full overflow-hidden">
+        <div id="waterBar" class="bar-transition h-full bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full" style="width: 0%"></div>
+      </div>
+      <div class="flex gap-1.5">
+        <input id="customWaterInput" type="number" step="50" min="0" placeholder="Enter ml (e.g. 350)" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+        <button onclick="addWaterFromInput()" class="px-4 text-xs font-bold py-2 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 transition text-zinc-950">+ Add</button>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button onclick="addWater(50)" class="text-xs font-semibold py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 transition text-sky-300">+50ml</button>
+        <button onclick="addWater(250)" class="text-xs font-semibold py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 transition text-sky-300">+250ml</button>
+        <button onclick="addWater(500)" class="text-xs font-semibold py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 transition text-sky-300">+500ml</button>
+        <button onclick="addWater(-50)" class="text-xs font-medium py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 hover:bg-zinc-800 active:scale-95 transition text-zinc-400">-50ml</button>
+      </div>
+    </section>
+
+    <!-- Weight & Goal Chart -->
+    <section class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3 shadow-lg">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-sm font-bold text-white">Weight Progress</span>
+          <p id="weightSummary" class="text-xs text-zinc-400 mt-0.5">—</p>
+        </div>
+        <button onclick="logWeightPrompt()" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 active:scale-95 transition">
+          + Weigh-in
+        </button>
+      </div>
+      <div class="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-2.5">
+        <svg id="weightChart" class="w-full h-28 overflow-visible" viewBox="0 0 300 90"></svg>
+      </div>
+      <div class="flex items-center justify-between text-xs bg-zinc-950/60 border border-zinc-800/80 rounded-xl px-3 py-2">
+        <span class="text-zinc-400">Latest change</span>
+        <span id="weightChange" class="font-bold text-emerald-400">—</span>
+      </div>
+    </section>
+
+    <!-- Quick-Add Favourites -->
+    <section id="favSection" class="hidden bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-2 shadow-lg">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">Quick-Add Favourites</h2>
+        <span class="text-[11px] text-zinc-500">Tap to log</span>
+      </div>
+      <div id="favList" class="flex gap-2 overflow-x-auto pb-1"></div>
+    </section>
+
+    <!-- Logged Today with Breakfast / Lunch / Dinner / Snacks Tabs -->
+    <section class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3 shadow-lg">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">Logged Today</h2>
+        <button onclick="clearMeals()" class="text-[11px] text-zinc-500 hover:text-zinc-300">Clear</button>
+      </div>
+
+      <div class="grid grid-cols-5 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 text-[10px] font-bold">
+        <button onclick="setMealTab('all')" data-tab="all" class="meal-tab py-1.5 rounded-lg transition">All</button>
+        <button onclick="setMealTab('breakfast')" data-tab="breakfast" class="meal-tab py-1.5 rounded-lg transition">Breakf.</button>
+        <button onclick="setMealTab('lunch')" data-tab="lunch" class="meal-tab py-1.5 rounded-lg transition">Lunch</button>
+        <button onclick="setMealTab('dinner')" data-tab="dinner" class="meal-tab py-1.5 rounded-lg transition">Dinner</button>
+        <button onclick="setMealTab('snacks')" data-tab="snacks" class="meal-tab py-1.5 rounded-lg transition">Snacks</button>
+      </div>
+
+      <div id="mealList" class="space-y-2 text-xs text-zinc-400"></div>
+
+      <div class="pt-1 border-t border-zinc-800/80">
+        <button id="doneEatingBtn" onclick="toggleDayDone()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-zinc-800 hover:bg-zinc-700 active:scale-95 transition text-zinc-200 border border-zinc-700">
+          ✓ Done Eating for Today
+        </button>
+        <p id="doneEatingNote" class="hidden text-[11px] text-emerald-400 text-center mt-1.5">Day locked in! Tap above if you need to add a late snack.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Hero Bottom Action Bar -->
+  <div class="fixed bottom-0 inset-x-0 bg-zinc-950/85 backdrop-blur-md border-t border-zinc-800/80 px-4 py-3 z-40">
+    <div class="max-w-md mx-auto flex items-center gap-3">
+      <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelected(event)" />
+      <button onclick="document.getElementById('photoInput').click()" class="snap-btn flex-1 text-zinc-950 font-black text-sm tracking-wide py-3.5 rounded-2xl flex items-center justify-center gap-2.5 border border-emerald-300/60">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+          <circle cx="12" cy="13" r="3.5"/>
+        </svg>
+        <span>SNAP MEAL</span>
+      </button>
+      <button onclick="openMealModal()" class="bg-zinc-900 hover:bg-zinc-800 active:scale-95 transition text-white font-semibold text-sm px-4 py-3.5 rounded-2xl flex items-center justify-center gap-1.5 border border-zinc-700 shadow-lg">
+        <span>🎙️</span>
+        <span class="text-xs font-bold">Note</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 8-STEP CAL AI-STYLE ONBOARDING WIZARD -->
+  <div id="onboardingModal" class="hidden fixed inset-0 bg-zinc-950 z-50 flex flex-col justify-between p-6 max-w-md mx-auto w-full overflow-y-auto">
+    <div class="space-y-4">
+      <div class="flex items-center gap-3">
+        <button id="obBackBtn" onclick="prevObStep()" class="w-9 h-9 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-white font-bold active:scale-90 transition">←</button>
+        <div class="flex-1 h-2 bg-zinc-900 rounded-full overflow-hidden">
+          <div id="obProgress" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 12%"></div>
+        </div>
+        <span id="obStepCounter" class="text-xs font-bold text-zinc-400 tabular-nums">1/8</span>
+      </div>
+    </div>
+
+    <div id="obStepContent" class="flex-1 flex flex-col justify-center py-6 space-y-5"></div>
+
+    <button id="obNextBtn" onclick="nextObStep()" class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] transition text-zinc-950 font-black text-base py-4 rounded-2xl shadow-lg shadow-emerald-500/20">
+      Continue
+    </button>
+  </div>
+
+  <!-- Edit Meal Modal with -/+ Quantity Counter -->
+  <div id="editMealModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-bold text-white">Edit Meal</h3>
+          <span id="editConfidenceBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+        </div>
+        <button onclick="closeEditMealModal()" class="text-zinc-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <!-- Quantity Counter (+1 / -1) -->
+      <div class="space-y-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3">
+        <div class="flex items-center justify-between">
+          <p class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Quantity</p>
+          <p id="qtyUnitHint" class="text-[10px] text-emerald-400 font-semibold"></p>
+        </div>
+        <div class="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl p-1.5">
+          <button type="button" onclick="stepEditQty(-1)" class="w-11 h-10 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xl font-black text-white active:scale-90 transition">−</button>
+          <input id="editQtyInput" type="number" min="1" step="1" onchange="setEditQty(this.value)" class="w-20 bg-transparent text-center text-2xl font-black text-white tabular-nums outline-none" />
+          <button type="button" onclick="stepEditQty(1)" class="w-11 h-10 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-xl font-black text-zinc-950 active:scale-90 transition">+</button>
+        </div>
+      </div>
+
+      <div id="editBreakdownWrap" class="hidden bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3 space-y-1.5">
+        <p class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">AI Ingredient Breakdown</p>
+        <div id="editBreakdownList" class="space-y-1 text-[11px] text-zinc-300"></div>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="text-zinc-400">Meal Name</label>
+            <input id="editMealName" type="text" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Category</label>
+            <select id="editMealCategory" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-white">
+              <option value="breakfast">Breakfast</option>
+              <option value="lunch">Lunch</option>
+              <option value="dinner">Dinner</option>
+              <option value="snacks">Snacks</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-zinc-400">Calories (kcal)</label>
+            <input id="editMealCals" type="number" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Protein (g)</label>
+            <input id="editMealProtein" type="number" step="0.1" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-zinc-400">Carbs (g)</label>
+            <input id="editMealCarbs" type="number" step="0.1" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Fat (g)</label>
+            <input id="editMealFat" type="number" step="0.1" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="deleteEditingMeal()" class="px-3 py-2.5 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 text-xs font-bold">Delete</button>
+        <button onclick="toggleFavEditingMeal()" class="px-3 py-2.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">⭐ Fav</button>
+        <button onclick="saveEditingMeal()" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-black">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Past Days</h3>
+        <button onclick="closeHistory()" class="text-zinc-400 hover:text-white text-sm">✕</button>
+      </div>
+      <div id="historyList" class="space-y-2 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Meal Logger Modal -->
+  <div id="mealModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Log Meal with Gemini</h3>
+        <button onclick="closeMealModal()" class="text-zinc-400 hover:text-white text-sm">✕</button>
+      </div>
+      <img id="previewImg" class="hidden w-full h-44 object-cover rounded-xl border border-zinc-800" alt="Meal preview" />
+
+      <div class="grid grid-cols-4 gap-1.5 text-[11px] font-bold">
+        <button type="button" onclick="selectLogCategory('breakfast')" data-cat="breakfast" class="log-cat-btn py-2 rounded-xl border transition">Breakfast</button>
+        <button type="button" onclick="selectLogCategory('lunch')" data-cat="lunch" class="log-cat-btn py-2 rounded-xl border transition">Lunch</button>
+        <button type="button" onclick="selectLogCategory('dinner')" data-cat="dinner" class="log-cat-btn py-2 rounded-xl border transition">Dinner</button>
+        <button type="button" onclick="selectLogCategory('snacks')" data-cat="snacks" class="log-cat-btn py-2 rounded-xl border transition">Snacks</button>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" onclick="appendNote('ate half the pack')" class="text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-full border border-zinc-700">+ Ate ½</button>
+        <button type="button" onclick="appendNote('cooked in 1 tbsp oil')" class="text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-full border border-zinc-700">+ Cooked in oil</button>
+        <button type="button" onclick="appendNote('restaurant portion')" class="text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-full border border-zinc-700">+ Restaurant meal</button>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="mealNote" type="text" placeholder="Add count, grams, or extras (e.g. I had 5)..." class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        <button onclick="startVoiceInput()" class="px-3.5 rounded-xl bg-zinc-800 border border-zinc-700 text-white hover:bg-zinc-700" title="Voice input">🎙️</button>
+      </div>
+      <p id="analyzeStatus" class="hidden text-xs text-emerald-400 font-medium"></p>
+      <button id="analyzeBtn" onclick="submitMeal()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm py-3.5 rounded-xl">
+        Analyze & Log Meal
+      </button>
+    </div>
+  </div>
+
+  <!-- Cheat Day Modal -->
+  <div id="cheatModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+      <h3 class="text-base font-bold text-white">Activate Monthly Cheat Day?</h3>
+      <p class="text-xs text-zinc-400">This locks your <span class="text-sky-300 font-semibold">1/1 monthly shield</span> and protects your streak today. It resets on the 1st of next month.</p>
+      <div class="flex gap-2">
+        <button onclick="closeCheatModal()" class="flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-medium">Cancel</button>
+        <button onclick="activateCheatDay()" class="flex-1 py-2.5 rounded-xl bg-sky-500 text-zinc-950 text-sm font-bold">Activate Shield</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Profile & Daily Targets</h3>
+        <button onclick="closeSettings()" class="text-zinc-400 hover:text-white text-sm">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-zinc-400">Your Name</label>
+          <input id="setName" type="text" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-zinc-400">Sex</label>
+            <select id="setGender" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-white">
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Prefer not to say</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-zinc-400">Age</label>
+            <input id="setAge" type="number" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Height (cm)</label>
+            <input id="setHeight" type="number" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-zinc-400">Activity Level</label>
+            <select id="setActivity" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-white">
+              <option value="1.2">Sedentary</option>
+              <option value="1.375">Lightly active</option>
+              <option value="1.55">Moderately active</option>
+              <option value="1.725">Very active</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-zinc-400">Weekly Pace</label>
+            <select id="setPace" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-white">
+              <option value="0.25">0.25 kg / wk</option>
+              <option value="0.5">0.5 kg / wk</option>
+              <option value="0.75">0.75 kg / wk</option>
+              <option value="1">1.0 kg / wk</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" onclick="recalcFromSettings()" class="w-full py-2 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold hover:bg-sky-500/25">
+          ✨ Recalculate Deficit
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-zinc-400">Daily Calorie Goal</label>
+            <input id="setCals" type="number" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Goal Weight (kg)</label>
+            <input id="setGoalWeight" type="number" step="0.1" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-zinc-400">Protein Goal (g)</label>
+            <input id="setProtein" type="number" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Water Goal (L)</label>
+            <input id="setWater" type="number" step="0.1" class="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1 border-t border-zinc-800">
+        <button onclick="exportBackup()" class="py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-medium">⬇ Export Backup</button>
+        <label class="py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-medium text-center cursor-pointer">
+          ⬆ Import Backup
+          <input type="file" accept=".json" class="hidden" onchange="importBackup(event)" />
+        </label>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="reopenOnboarding()" class="flex-1 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-medium">Re-run Setup</button>
+        <button onclick="saveSettings()" class="flex-1 py-2 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-bold">Save Targets</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const QUOTES = ["Lock in today", "Hit the protein", "One meal at a time", "Trust the process", "Small wins compound", "Stay sharp today"];
+    const DEFAULT_STATE = {
+      profileCreated: false,
+      name: "",
+      dob: "1993-01-01",
+      gender: "male",
+      age: 33,
+      heightCm: 175,
+      weightUnit: "kg",
+      heightUnit: "cm",
+      activity: 1.55,
+      paceKgPerWeek: 0.5,
+      calGoal: 2100,
+      proteinGoal: 160,
+      waterGoal: 3000,
+      waterMl: 0,
+      goalWeight: 79.0,
+      weights: [],
+      streak: 0,
+      lastDate: null,
+      lastActiveDate: null,
+      activeDates: [],
+      dayCompleted: false,
+      cheatDayUsedMonth: null,
+      cheatDayActiveToday: false,
+      meals: [],
+      favorites: [],
+      history: {}
+    };
+
+    let state = Object.assign({}, DEFAULT_STATE, JSON.parse(localStorage.getItem("cuttrack_state") || "{}"));
+    let pendingImageBase64 = null;
+    let pendingMimeType = null;
+    let editingMealIndex = null;
+    let editQty = 1;
+    let unitValues = null; // per-1-item macros
+    let activeMealTab = "all";
+    let selectedLogCategory = guessMealCategory();
+
+    // Onboarding wizard temp state
+    let obStep = 1;
+    let obData = { name: "", dob: "1993-01-01", gender: "male", weight: 89.2, goalWeight: 79.0, heightCm: 175, weightUnit: "kg", heightUnit: "cm", activity: 1.55, paceKgPerWeek: 0.5 };
+
+    // Unit conversion helpers
+    const KG_TO_LB = 2.20462262;
+    function kgToStoneObj(kg) {
+      const totalLbs = kg * KG_TO_LB;
+      const st = Math.floor(totalLbs / 14);
+      const lb = +(totalLbs - st * 14).toFixed(1);
+      return { st, lb };
+    }
+    function formatWeight(kg, unit) {
+      if (unit === "lb") return `${(kg * KG_TO_LB).toFixed(1)} lb`;
+      if (unit === "st") {
+        const { st, lb } = kgToStoneObj(kg);
+        return `${st} st ${lb} lb`;
+      }
+      return `${kg.toFixed(1)} kg`;
+    }
+    function cmToFtIn(cm) {
+      const totalIn = cm / 2.54;
+      const ft = Math.floor(totalIn / 12);
+      const inch = Math.round(totalIn - ft * 12);
+      return inch === 12 ? { ft: ft + 1, inch: 0 } : { ft, inch };
+    }
+
+    function detectQuantityFromMeal(m) {
+      if (m.quantity && m.quantity > 0) return Number(m.quantity);
+      const text = `${m.shortTip || ""} ${m.mealName || ""}`;
+      const hadMatch = text.match(/(?:i had|had|for|of)\s+(\d+)\b/i);
+      if (hadMatch) return Math.max(1, parseInt(hadMatch[1], 10));
+      return 1;
+    }
+
+    function guessMealCategory() {
+      const h = new Date().getHours();
+      if (h < 11) return "breakfast";
+      if (h < 16) return "lunch";
+      if (h < 21) return "dinner";
+      return "snacks";
+    }
+
+    function calcAgeFromDob(dobStr) {
+      if (!dobStr) return 30;
+      const d = new Date(dobStr);
+      const diff = Date.now() - d.getTime();
+      return Math.max(12, Math.floor(diff / (365.25 * 24 * 60 * 60 * 1000)));
+    }
+
+    function computeTargets(gender, age, heightCm, weight, activity, paceKgPerWeek = 0.5) {
+      const bmrBase = (10 * weight) + (6.25 * heightCm) - (5 * age);
+      let bmr = bmrBase - 78;
+      let minSafe = 1350;
+      if (gender === "male") { bmr = bmrBase + 5; minSafe = 1500; }
+      else if (gender === "female") { bmr = bmrBase - 161; minSafe = 1200; }
+
+      const tdee = bmr * activity;
+      const dailyDeficit = Math.round(paceKgPerWeek * 1100);
+      const rawCals = Math.round((tdee - dailyDeficit) / 10) * 10;
+      const cals = Math.max(minSafe, rawCals);
+      const hitFloor = rawCals < minSafe;
+      const protein = Math.round(weight * 1.8);
+      return { cals, protein, waterL: 3.0, hitFloor, minSafe };
+    }
+
+    // ---- 8-STEP ONBOARDING ----
+    function openOnboarding() {
+      obStep = 1;
+      obData = {
+        name: state.name || "",
+        dob: state.dob || "1993-01-01",
+        gender: state.gender || "male",
+        weight: state.weights.length ? state.weights[state.weights.length - 1] : 89.2,
+        goalWeight: state.goalWeight || 79.0,
+        heightCm: state.heightCm || 175,
+        weightUnit: state.weightUnit || "kg",
+        heightUnit: state.heightUnit || "cm",
+        activity: state.activity || 1.55,
+        paceKgPerWeek: state.paceKgPerWeek || 0.5
+      };
+      document.getElementById("onboardingModal").classList.remove("hidden");
+      renderObStep();
+    }
+    function reopenOnboarding() { closeSettings(); openOnboarding(); }
+
+    function setObWeightFromInput(field, unit) {
+      if (unit === "kg") {
+        const v = parseFloat(document.getElementById("wizWeightInput").value);
+        if (!isNaN(v) && v >= 25 && v <= 300) obData[field] = +v.toFixed(1);
+      } else if (unit === "lb") {
+        const v = parseFloat(document.getElementById("wizWeightInput").value);
+        if (!isNaN(v) && v >= 55 && v <= 660) obData[field] = +(v / KG_TO_LB).toFixed(1);
+      } else if (unit === "st") {
+        const st = parseFloat(document.getElementById("wizStInput").value) || 0;
+        const lb = parseFloat(document.getElementById("wizLbInput").value) || 0;
+        const totalKg = (st * 14 + lb) / KG_TO_LB;
+        if (totalKg >= 25 && totalKg <= 300) obData[field] = +totalKg.toFixed(1);
+      }
+      renderObStep();
+    }
+    function stepObWeight(field, deltaKg) {
+      obData[field] = Math.min(300, Math.max(25, +(obData[field] + deltaKg).toFixed(1)));
+      renderObStep();
+    }
+    function renderWeightStep(field, title, subtitle) {
+      const unit = obData.weightUnit, valKg = obData[field];
+      const delta = unit === "lb" ? +(0.1 / KG_TO_LB) : 0.1;
+      const unitToggle = `
+        <div class="grid grid-cols-3 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800 text-xs font-bold">
+          ${[["kg", "kg"], ["lb", "lbs"], ["st", "st / lb"]].map(([u, label]) => `
+            <button type="button" onclick="obData.weightUnit='${u}';renderObStep()" class="py-1.5 rounded-lg transition ${unit === u ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400'}">${label}</button>
+          `).join("")}
+        </div>`;
+      let inputArea = "";
+      if (unit === "st") {
+        const { st, lb } = kgToStoneObj(valKg);
+        inputArea = `
+          <div class="flex items-center justify-center gap-2 bg-zinc-900 border-2 border-zinc-800 rounded-3xl p-4">
+            <input id="wizStInput" type="number" inputmode="numeric" value="${st}" onchange="setObWeightFromInput('${field}','st')" class="w-20 bg-zinc-950 border border-zinc-700 rounded-2xl py-3 text-center text-3xl font-black text-white outline-none focus:border-emerald-500" />
+            <span class="text-sm font-bold text-zinc-400">st</span>
+            <input id="wizLbInput" type="number" step="0.1" inputmode="decimal" value="${lb}" onchange="setObWeightFromInput('${field}','st')" class="w-24 bg-zinc-950 border border-zinc-700 rounded-2xl py-3 text-center text-3xl font-black text-white outline-none focus:border-emerald-500" />
+            <span class="text-sm font-bold text-zinc-400">lb</span>
+          </div>`;
+      } else {
+        const displayVal = unit === "lb" ? (valKg * KG_TO_LB).toFixed(1) : valKg.toFixed(1);
+        inputArea = `
+          <div class="flex items-center justify-between bg-zinc-900 border-2 border-zinc-800 rounded-3xl p-4">
+            <button type="button" onclick="stepObWeight('${field}', -${delta})" class="w-12 h-12 rounded-full bg-zinc-800 text-2xl font-bold text-white active:scale-90 transition">−</button>
+            <div class="flex items-baseline justify-center gap-1">
+              <input id="wizWeightInput" type="number" step="0.1" inputmode="decimal" value="${displayVal}" onchange="setObWeightFromInput('${field}','${unit}')" class="w-32 bg-transparent text-center text-5xl font-black text-white tabular-nums outline-none focus:text-emerald-400" />
+              <span class="text-lg font-bold text-zinc-400">${unit}</span>
+            </div>
+            <button type="button" onclick="stepObWeight('${field}', ${delta})" class="w-12 h-12 rounded-full bg-zinc-800 text-2xl font-bold text-white active:scale-90 transition">+</button>
+          </div>
+          <p class="text-[11px] text-zinc-500 text-center">Tap the number to type exact decimals (e.g. 89.2), or use − / + for 0.1 steps.</p>`;
+      }
+      return `<div><h2 class="text-3xl font-black text-white tracking-tight">${title}</h2><p class="text-sm text-zinc-400 mt-1.5">${subtitle}</p></div>${unitToggle}${inputArea}`;
+    }
+
+    function renderObStep() {
+      const content = document.getElementById("obStepContent");
+      document.getElementById("obProgress").style.width = `${Math.round((obStep / 8) * 100)}%`;
+      document.getElementById("obStepCounter").textContent = `${obStep}/8`;
+      document.getElementById("obBackBtn").style.visibility = obStep === 1 ? "hidden" : "visible";
+      document.getElementById("obNextBtn").textContent = obStep === 8 ? "Start My Cut 🚀" : "Continue";
+
+      if (obStep === 1) {
+        content.innerHTML = `<div><h2 class="text-3xl font-black text-white tracking-tight">Tell us about you</h2><p class="text-sm text-zinc-400 mt-1.5">We'll personalise your calorie target and daily motivation.</p></div>
+          <div class="space-y-4">
+            <div><label class="text-xs font-bold uppercase tracking-wider text-zinc-400">Your Name</label><input id="wizName" type="text" value="${obData.name}" placeholder="e.g. Luke" class="w-full mt-2 bg-zinc-900 border-2 border-zinc-800 focus:border-emerald-500 rounded-2xl px-4 py-4 text-xl font-bold text-white outline-none" /></div>
+            <div><label class="text-xs font-bold uppercase tracking-wider text-zinc-400">Date of Birth</label><input id="wizDob" type="date" value="${obData.dob}" class="w-full mt-2 bg-zinc-900 border-2 border-zinc-800 focus:border-emerald-500 rounded-2xl px-4 py-4 text-xl font-bold text-white outline-none" /></div>
+          </div>`;
+      } else if (obStep === 2) {
+        content.innerHTML = `<div><h2 class="text-3xl font-black text-white tracking-tight">Choose your sex</h2><p class="text-sm text-zinc-400 mt-1.5">Helps refine your resting metabolic rate.</p></div>
+          <div class="space-y-3">${[["male", "Male"], ["female", "Female"], ["other", "Prefer not to say"]].map(([v, label]) => `<button type="button" onclick="obData.gender='${v}';renderObStep()" class="w-full py-4 rounded-2xl text-lg font-extrabold border-2 transition active:scale-[0.98] ${obData.gender===v ? 'bg-emerald-500 text-zinc-950 border-emerald-400' : 'bg-zinc-900 text-white border-zinc-800'}">${label}</button>`).join("")}</div>`;
+      } else if (obStep === 3) {
+        content.innerHTML = renderWeightStep("weight", "Current weight", "Enter your exact starting weight.");
+      } else if (obStep === 4) {
+        content.innerHTML = renderWeightStep("goalWeight", "Goal weight", "Where do you want to land?");
+      } else if (obStep === 5) {
+        const unit = obData.heightUnit;
+        const unitToggle = `<div class="grid grid-cols-2 gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800 text-xs font-bold"><button type="button" onclick="obData.heightUnit='cm';renderObStep()" class="py-1.5 rounded-lg transition ${unit==='cm'?'bg-emerald-500 text-zinc-950':'text-zinc-400'}">cm</button><button type="button" onclick="obData.heightUnit='ft';renderObStep()" class="py-1.5 rounded-lg transition ${unit==='ft'?'bg-emerald-500 text-zinc-950':'text-zinc-400'}">ft / in</button></div>`;
+        let hInput = "";
+        if (unit === "ft") {
+          const { ft, inch } = cmToFtIn(obData.heightCm);
+          hInput = `<div class="flex items-center justify-center gap-2 bg-zinc-900 border-2 border-zinc-800 rounded-3xl p-4"><input id="wizFtInput" type="number" inputmode="numeric" value="${ft}" onchange="obData.heightCm=Math.round((parseFloat(this.value||0)*12+parseFloat(document.getElementById('wizInInput').value||0))*2.54);renderObStep()" class="w-20 bg-zinc-950 border border-zinc-700 rounded-2xl py-3 text-center text-3xl font-black text-white outline-none" /><span class="text-sm font-bold text-zinc-400">ft</span><input id="wizInInput" type="number" inputmode="numeric" value="${inch}" onchange="obData.heightCm=Math.round((parseFloat(document.getElementById('wizFtInput').value||0)*12+parseFloat(this.value||0))*2.54);renderObStep()" class="w-20 bg-zinc-950 border border-zinc-700 rounded-2xl py-3 text-center text-3xl font-black text-white outline-none" /><span class="text-sm font-bold text-zinc-400">in</span></div>`;
+        } else {
+          hInput = `<div class="flex items-center justify-between bg-zinc-900 border-2 border-zinc-800 rounded-3xl p-4"><button type="button" onclick="obData.heightCm=Math.max(120,obData.heightCm-1);renderObStep()" class="w-12 h-12 rounded-full bg-zinc-800 text-2xl font-bold text-white active:scale-90 transition">−</button><div class="flex items-baseline justify-center gap-1"><input type="number" inputmode="numeric" value="${obData.heightCm}" onchange="obData.heightCm=Math.min(230,Math.max(120,parseInt(this.value||175,10)));renderObStep()" class="w-28 bg-transparent text-center text-5xl font-black text-white tabular-nums outline-none" /><span class="text-lg font-bold text-zinc-400">cm</span></div><button type="button" onclick="obData.heightCm=Math.min(230,obData.heightCm+1);renderObStep()" class="w-12 h-12 rounded-full bg-zinc-800 text-2xl font-bold text-white active:scale-90 transition">+</button></div>`;
+        }
+        content.innerHTML = `<div><h2 class="text-3xl font-black text-white tracking-tight">Your height</h2><p class="text-sm text-zinc-400 mt-1.5">Pick your height in cm or feet & inches.</p></div>${unitToggle}${hInput}`;
+      } else if (obStep === 6) {
+        const opts = [{ v: 1.2, t: "Sedentary", d: "Desk job, minimal exercise" }, { v: 1.375, t: "Lightly Active", d: "1–3 workouts per week" }, { v: 1.55, t: "Moderately Active", d: "3–5 workouts per week" }, { v: 1.725, t: "Very Active", d: "6–7 intense workouts per week" }];
+        content.innerHTML = `<div><h2 class="text-3xl font-black text-white tracking-tight">Activity level</h2><p class="text-sm text-zinc-400 mt-1.5">Be honest so your deficit feels sustainable.</p></div><div class="space-y-2.5">${opts.map(o => `<button type="button" onclick="obData.activity=${o.v};renderObStep()" class="w-full text-left p-4 rounded-2xl border-2 transition active:scale-[0.98] ${obData.activity===o.v ? 'bg-emerald-500/15 border-emerald-400' : 'bg-zinc-900 border-zinc-800'}"><p class="text-base font-extrabold text-white">${o.t}</p><p class="text-xs text-zinc-400 mt-0.5">${o.d}</p></button>`).join("")}</div>`;
+      } else if (obStep === 7) {
+        const paces = [{ v: 0.25, t: "0.25 kg / week", d: "Gentle & easy to maintain (~275 kcal deficit)" }, { v: 0.5, t: "0.5 kg / week", d: "Recommended steady cut (~550 kcal deficit)" }, { v: 0.75, t: "0.75 kg / week", d: "Fast & focused (~825 kcal deficit)" }, { v: 1.0, t: "1.0 kg / week", d: "Aggressive (~1,100 kcal deficit, safe floor applied)" }];
+        content.innerHTML = `<div><h2 class="text-3xl font-black text-white tracking-tight">Weekly pace</h2><p class="text-sm text-zinc-400 mt-1.5">How fast do you want to lose weight?</p></div><div class="space-y-2.5">${paces.map(p => `<button type="button" onclick="obData.paceKgPerWeek=${p.v};renderObStep()" class="w-full text-left p-4 rounded-2xl border-2 transition active:scale-[0.98] ${obData.paceKgPerWeek===p.v ? 'bg-emerald-500/15 border-emerald-400' : 'bg-zinc-900 border-zinc-800'}"><p class="text-base font-extrabold text-white">${p.t}</p><p class="text-xs text-zinc-400 mt-0.5">${p.d}</p></button>`).join("")}</div>`;
+      } else if (obStep === 8) {
+        const age = calcAgeFromDob(obData.dob);
+        const t = computeTargets(obData.gender, age, obData.heightCm, obData.weight, obData.activity, obData.paceKgPerWeek);
+        const kgToLose = Math.max(0, obData.weight - obData.goalWeight);
+        const estWeeks = kgToLose > 0 ? Math.ceil(kgToLose / obData.paceKgPerWeek) : 0;
+        content.innerHTML = `<div><h2 class="text-3xl font-black text-white tracking-tight">Your custom plan</h2><p class="text-sm text-zinc-400 mt-1.5">Calculated for <strong>${obData.paceKgPerWeek} kg/week</strong>${estWeeks ? ` · ~${estWeeks} weeks to goal` : ""}.</p></div>
+          <div class="bg-zinc-900 border-2 border-emerald-500/40 rounded-3xl p-6 text-center space-y-2"><p class="text-xs font-bold uppercase tracking-wider text-emerald-400">Daily Calorie Target</p><p class="text-6xl font-black text-white tabular-nums">${t.cals.toLocaleString()}</p><p class="text-xs text-zinc-400">kcal per day</p>${t.hitFloor ? `<p class="text-[11px] text-amber-300 pt-1">Capped at safe minimum of ${t.minSafe.toLocaleString()} kcal/day.</p>` : ""}</div>
+          <div class="grid grid-cols-2 gap-3"><div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center"><p class="text-[11px] font-bold uppercase text-zinc-400">Protein</p><p class="text-2xl font-black text-emerald-400 mt-1">${t.protein}g</p></div><div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center"><p class="text-[11px] font-bold uppercase text-zinc-400">Water</p><p class="text-2xl font-black text-sky-400 mt-1">${t.waterL.toFixed(1)}L</p></div></div>`;
+      }
+    }
+
+    function prevObStep() { if (obStep > 1) { obStep--; renderObStep(); } }
+    function nextObStep() {
+      if (obStep === 1) { obData.name = (document.getElementById("wizName")?.value || "").trim() || "Friend"; obData.dob = document.getElementById("wizDob")?.value || "1993-01-01"; }
+      if (obStep < 8) { obStep++; renderObStep(); return; }
+      const age = calcAgeFromDob(obData.dob), t = computeTargets(obData.gender, age, obData.heightCm, obData.weight, obData.activity, obData.paceKgPerWeek);
+      state.profileCreated = true; state.name = obData.name; state.dob = obData.dob; state.age = age; state.gender = obData.gender;
+      state.heightCm = obData.heightCm; state.weightUnit = obData.weightUnit; state.heightUnit = obData.heightUnit;
+      state.activity = obData.activity; state.paceKgPerWeek = obData.paceKgPerWeek; state.weights = [obData.weight];
+      state.goalWeight = obData.goalWeight; state.calGoal = t.cals; state.proteinGoal = t.protein; state.waterGoal = Math.round(t.waterL * 1000); state.lastDate = todayKey();
+      document.getElementById("onboardingModal").classList.add("hidden"); launchConfetti(); showToast("🚀 You're all set! Lock in."); saveState();
+    }
+
+    // ---- CORE APP LOGIC ----
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner"); el.textContent = msg;
+      el.classList.remove("hidden", "toast-anim"); void el.offsetWidth; el.classList.add("toast-anim");
+      setTimeout(() => el.classList.add("hidden"), 2900);
+    }
+    function popCard(id) { const el = document.getElementById(id); if (!el) return; el.classList.remove("goal-pop"); void el.offsetWidth; el.classList.add("goal-pop"); }
+    function launchConfetti(colors = ["#10b981", "#38bdf8", "#facc15", "#f4f4f5"]) {
+      const canvas = document.getElementById("confettiCanvas"), ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      const pieces = Array.from({ length: 70 }, () => ({ x: canvas.width / 2 + (Math.random() - 0.5) * 140, y: canvas.height * 0.45, vx: (Math.random() - 0.5) * 11, vy: -Math.random() * 11 - 4, size: Math.random() * 6 + 4, color: colors[Math.floor(Math.random() * colors.length)], rot: Math.random() * 360, vrot: (Math.random() - 0.5) * 12, life: 95 }));
+      function frame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height); let alive = false;
+        for (const p of pieces) {
+          if (p.life <= 0) continue; alive = true; p.x += p.vx; p.y += p.vy; p.vy += 0.35; p.rot += p.vrot; p.life--;
+          ctx.save(); ctx.globalAlpha = Math.max(0, p.life / 95); ctx.translate(p.x, p.y); ctx.rotate((p.rot * Math.PI) / 180); ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6); ctx.restore();
+        }
+        if (alive) requestAnimationFrame(frame); else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(frame);
+    }
+    function renderWeightChart() {
+      const svg = document.getElementById("weightChart"), weights = state.weights || [];
+      if (weights.length === 0) { svg.innerHTML = `<text x="150" y="50" text-anchor="middle" fill="#71717a" font-size="11">Tap + Weigh-in to start your progress chart</text>`; return; }
+      const goal = state.goalWeight || 79, allVals = weights.concat([goal]), minV = Math.min(...allVals) - 1, maxV = Math.max(...allVals) + 1, span = Math.max(1, maxV - minV);
+      const padX = 18, padY = 14, w = 300 - padX * 2, h = 90 - padY * 2, yFor = (val) => padY + h - ((val - minV) / span) * h, xFor = (idx) => weights.length === 1 ? padX + w / 2 : padX + (idx / (weights.length - 1)) * w;
+      const goalY = yFor(goal); let pathD = "", dots = "";
+      weights.forEach((val, i) => { const x = xFor(i), y = yFor(val); pathD += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`; dots += `<circle cx="${x}" cy="${y}" r="3.5" fill="#10b981" stroke="#09090b" stroke-width="1.5" />`; });
+      const lastX = xFor(weights.length - 1), lastY = yFor(weights[weights.length - 1]);
+      svg.innerHTML = `<line x1="${padX}" y1="${goalY}" x2="${300 - padX}" y2="${goalY}" stroke="#38bdf8" stroke-width="1" stroke-dasharray="4 4" opacity="0.7" /><text x="${300 - padX}" y="${Math.max(10, goalY - 4)}" text-anchor="end" fill="#38bdf8" font-size="9" font-weight="bold">Goal ${formatWeight(goal, state.weightUnit)}</text>${weights.length > 1 ? `<path d="${pathD}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />` : ""}${dots}<text x="${lastX}" y="${Math.max(11, lastY - 8)}" text-anchor="middle" fill="#f4f4f5" font-size="9.5" font-weight="bold">${weights[weights.length - 1].toFixed(1)}</text>`;
+    }
+
+    function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function yesterdayKey() { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function currentMonthKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}`; }
+
+    function checkDailyRollover() {
+      const today = todayKey();
+      if (!state.history || typeof state.history !== "object") state.history = {};
+      if (!Array.isArray(state.favorites)) state.favorites = [];
+      if (state.lastDate && state.lastDate !== today) {
+        if ((state.meals && state.meals.length > 0) || state.waterMl > 0 || state.cheatDayActiveToday) {
+          state.history[state.lastDate] = {
+            calories: Math.round(state.meals.reduce((s, m) => s + Number(m.calories || 0), 0)),
+            protein: Math.round(state.meals.reduce((s, m) => s + Number(m.proteinGrams || 0), 0) * 10) / 10,
+            carbs: Math.round(state.meals.reduce((s, m) => s + Number(m.carbsGrams || 0), 0) * 10) / 10,
+            fat: Math.round(state.meals.reduce((s, m) => s + Number(m.fatGrams || 0), 0) * 10) / 10,
+            waterMl: state.waterMl, mealCount: state.meals.length, cheatDay: state.cheatDayActiveToday
+          };
+        }
+        state.meals = []; state.waterMl = 0; state.dayCompleted = false; state.cheatDayActiveToday = false;
+      }
+      state.lastDate = today;
+    }
+
+    function recordDailyActivity() {
+      const today = todayKey();
+      if (!Array.isArray(state.activeDates)) state.activeDates = [];
+      if (!state.activeDates.includes(today)) state.activeDates.push(today);
+      if (state.lastActiveDate !== today) { state.streak = state.lastActiveDate === yesterdayKey() ? (state.streak || 0) + 1 : 1; state.lastActiveDate = today; }
+    }
+    function setMealTab(tab) { activeMealTab = tab; render(); }
+    function selectLogCategory(cat) {
+      selectedLogCategory = cat;
+      document.querySelectorAll(".log-cat-btn").forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        btn.className = `log-cat-btn py-2 rounded-xl border transition ${active ? "bg-emerald-500 text-zinc-950 border-emerald-400" : "bg-zinc-950 text-zinc-400 border-zinc-800"}`;
+      });
+    }
+    function appendNote(text) { const inp = document.getElementById("mealNote"), cur = inp.value.trim(); inp.value = cur ? `${cur}, ${text}` : text; }
+    function saveState() { localStorage.setItem("cuttrack_state", JSON.stringify(state)); render(); }
+
+    function render() {
+      if (!state.profileCreated) openOnboarding();
+      const eaten = Math.round(state.meals.reduce((s, m) => s + Number(m.calories || 0), 0));
+      const protein = Math.round(state.meals.reduce((s, m) => s + Number(m.proteinGrams || 0), 0) * 10) / 10;
+      const carbs = Math.round(state.meals.reduce((s, m) => s + Number(m.carbsGrams || 0), 0) * 10) / 10;
+      const fat = Math.round(state.meals.reduce((s, m) => s + Number(m.fatGrams || 0), 0) * 10) / 10;
+      const remaining = Math.max(0, state.calGoal - eaten), calPct = Math.min(100, Math.round((eaten / state.calGoal) * 100));
+
+      const baseQuote = QUOTES[new Date().getDate() % QUOTES.length];
+      document.getElementById("dailyQuote").textContent = state.name ? `${baseQuote}, ${state.name}.` : `${baseQuote}.`;
+      document.getElementById("calsRemaining").textContent = remaining.toLocaleString();
+      document.getElementById("calsSub").textContent = `${eaten.toLocaleString()} eaten · ${state.calGoal.toLocaleString()} goal`;
+      document.getElementById("calPct").textContent = `${calPct}%`;
+      document.getElementById("calRing").style.strokeDashoffset = 263.89 - (263.89 * calPct) / 100;
+
+      const pPct = Math.min(100, Math.round((protein / state.proteinGoal) * 100));
+      document.getElementById("proteinText").textContent = `${protein}g / ${state.proteinGoal}g`;
+      document.getElementById("proteinBar").style.width = `${pPct}%`;
+      document.getElementById("proteinLeft").textContent = protein >= state.proteinGoal ? "Protein target smashed! 💪" : `${Math.round((state.proteinGoal - protein) * 10) / 10}g to go`;
+      document.getElementById("carbsTotal").textContent = `${carbs}g`;
+      document.getElementById("fatTotal").textContent = `${fat}g`;
+
+      const wGoal = state.waterGoal || 3000, wPct = Math.min(100, Math.round((state.waterMl / wGoal) * 100));
+      document.getElementById("waterText").textContent = `${(state.waterMl / 1000).toFixed(2)}L / ${(wGoal / 1000).toFixed(1)}L${wPct >= 100 ? ' 💧' : ''}`;
+      document.getElementById("waterBar").style.width = `${wPct}%`;
+
+      if (state.weights.length > 0) {
+        const latestW = state.weights[state.weights.length - 1];
+        document.getElementById("weightSummary").textContent = `${formatWeight(latestW, state.weightUnit)} → ${formatWeight(state.goalWeight, state.weightUnit)} goal`;
+        document.getElementById("weightChange").textContent = state.weights.length >= 2 ? `${(latestW - state.weights[state.weights.length - 2]) > 0 ? "+" : ""}${(latestW - state.weights[state.weights.length - 2]).toFixed(1)} kg` : "Starting weight logged";
+      } else {
+        document.getElementById("weightSummary").textContent = `Tap + Weigh-in → ${formatWeight(state.goalWeight, state.weightUnit)} goal`;
+        document.getElementById("weightChange").textContent = "—";
+      }
+      renderWeightChart();
+
+      document.getElementById("streakCount").textContent = state.streak || 0;
+      document.getElementById("streakSub").textContent = state.streak > 0 ? "Keep logging daily to protect your streak" : "Log your first meal to start your streak";
+      const usedThisMonth = state.cheatDayUsedMonth === currentMonthKey(), btn = document.getElementById("cheatDayBtn"), badge = document.getElementById("shieldBadge");
+      if (usedThisMonth) { btn.textContent = "Used (0/1)"; btn.disabled = true; btn.className = "text-xs font-semibold px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-500 border border-zinc-700 cursor-not-allowed"; badge.classList.remove("hidden"); }
+      else { btn.textContent = "Cheat Day (1/1)"; btn.disabled = false; btn.className = "text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 active:scale-95 transition"; badge.classList.add("hidden"); }
+
+      const dayLabels = ["S", "M", "T", "W", "T", "F", "S"], activeSet = new Set(state.activeDates || []);
+      let stripHtml = "";
+      for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; stripHtml += `<div class="py-1.5 rounded-lg text-[10px] font-bold ${activeSet.has(key) ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-zinc-950 text-zinc-600 border border-zinc-800'}">${dayLabels[d.getDay()]}</div>`; }
+      document.getElementById("weekStrip").innerHTML = stripHtml;
+
+      const favSection = document.getElementById("favSection");
+      if (state.favorites && state.favorites.length > 0) {
+        favSection.classList.remove("hidden");
+        document.getElementById("favList").innerHTML = state.favorites.map((f, i) => `<button onclick="quickAddFav(${i})" class="shrink-0 bg-zinc-950 border border-zinc-800 hover:border-emerald-500/50 active:scale-95 transition rounded-xl px-3 py-2 text-left"><p class="text-xs font-semibold text-white whitespace-nowrap">${f.mealName}</p><p class="text-[10px] text-zinc-400">${f.calories} kcal · <span class="text-emerald-400">${f.proteinGrams}g P</span></p></button>`).join("");
+      } else favSection.classList.add("hidden");
+
+      document.querySelectorAll(".meal-tab").forEach(t => { t.className = `meal-tab py-1.5 rounded-lg transition ${t.dataset.tab === activeMealTab ? "bg-emerald-500 text-zinc-950" : "text-zinc-400 hover:text-white"}`; });
+      const filtered = state.meals.map((m, idx) => ({ m, idx })).filter(({ m }) => activeMealTab === "all" || (m.category || "snacks") === activeMealTab);
+      const mealList = document.getElementById("mealList");
+      if (filtered.length === 0) mealList.innerHTML = `<p class="py-4 text-center text-zinc-500">No items logged${activeMealTab !== "all" ? ` in ${activeMealTab}` : ""} yet.</p>`;
+      else {
+        mealList.innerHTML = filtered.map(({ m, idx }) => {
+          const cfText = (m.carbsGrams || m.fatGrams) ? ` · <span class="text-amber-300">${m.carbsGrams || 0}g C</span> · <span class="text-rose-300">${m.fatGrams || 0}g F</span>` : "";
+          const catBadge = activeMealTab === "all" && m.category ? `<span class="text-[9px] uppercase font-bold text-zinc-500 mr-1.5">${m.category}</span>` : "";
+          const qtyBadge = m.quantity && m.quantity > 1 ? `<span class="text-[10px] font-bold bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 rounded ml-1">${m.quantity}x</span>` : "";
+          return `<div class="flex items-center gap-2 bg-zinc-950/60 border border-zinc-800/80 hover:border-zinc-600 transition rounded-xl px-3 py-2.5"><button onclick="openEditMealModal(${idx})" class="flex-1 text-left flex items-center justify-between active:scale-[0.99] transition"><div class="pr-2"><p class="font-semibold text-white text-xs">${catBadge}${m.mealName}${qtyBadge}</p><p class="text-[11px] text-zinc-400">${m.shortTip || "Tap to adjust quantity"}</p></div><div class="text-right shrink-0"><p class="font-bold text-white text-xs">${m.calories} kcal</p><p class="text-[10px] text-emerald-400">${m.proteinGrams}g P${cfText}</p></div></button><button onclick="quickDeleteMeal(${idx})" class="shrink-0 w-7 h-7 rounded-lg bg-zinc-900 hover:bg-red-500/20 text-zinc-500 hover:text-red-400 border border-zinc-800 flex items-center justify-center text-sm active:scale-90 transition">×</button></div>`;
+        }).join("");
+      }
+
+      const doneBtn = document.getElementById("doneEatingBtn"), doneNote = document.getElementById("doneEatingNote");
+      if (state.dayCompleted) { doneBtn.textContent = "Reopen Today's Log"; doneBtn.className = "w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 active:scale-95 transition"; doneNote.classList.remove("hidden"); }
+      else { doneBtn.textContent = "✓ Done Eating for Today"; doneBtn.className = "w-full py-2.5 rounded-xl text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 active:scale-95 transition"; doneNote.classList.add("hidden"); }
+    }
+
+    function quickDeleteMeal(idx) { state.meals.splice(idx, 1); saveState(); showToast("Deleted"); }
+    function toggleDayDone() {
+      state.dayCompleted = !state.dayCompleted;
+      if (state.dayCompleted && (state.meals.length > 0 || state.cheatDayActiveToday)) {
+        recordDailyActivity();
+        state.history[todayKey()] = {
+          calories: Math.round(state.meals.reduce((s, m) => s + Number(m.calories || 0), 0)),
+          protein: Math.round(state.meals.reduce((s, m) => s + Number(m.proteinGrams || 0), 0) * 10) / 10,
+          carbs: Math.round(state.meals.reduce((s, m) => s + Number(m.carbsGrams || 0), 0) * 10) / 10,
+          fat: Math.round(state.meals.reduce((s, m) => s + Number(m.fatGrams || 0), 0) * 10) / 10,
+          waterMl: state.waterMl, mealCount: state.meals.length, cheatDay: state.cheatDayActiveToday
+        };
+        launchConfetti(["#10b981", "#34d399", "#facc15", "#f4f4f5"]); showToast("🔥 Day locked in! Streak protected.");
+      }
+      saveState();
+    }
+
+    // ---- QUANTITY COUNTER IN EDIT MEAL ----
+    function openEditMealModal(idx) {
+      editingMealIndex = idx;
+      const m = state.meals[idx];
+      editQty = detectQuantityFromMeal(m);
+      unitValues = {
+        calories: (Number(m.calories) || 0) / editQty,
+        proteinGrams: (Number(m.proteinGrams) || 0) / editQty,
+        carbsGrams: (Number(m.carbsGrams) || 0) / editQty,
+        fatGrams: (Number(m.fatGrams) || 0) / editQty
+      };
+
+      document.getElementById("editQtyInput").value = editQty;
+      document.getElementById("qtyUnitHint").textContent = `${Math.round(unitValues.calories)} kcal each`;
+
+      const conf = document.getElementById("editConfidenceBadge");
+      if (m.confidence) {
+        conf.classList.remove("hidden");
+        const color = m.confidence === "high" ? "bg-emerald-500/20 text-emerald-300" : m.confidence === "low" ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-300";
+        conf.className = `text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${color}`;
+        conf.textContent = `${m.confidence} conf.`;
+      } else conf.classList.add("hidden");
+
+      const bdWrap = document.getElementById("editBreakdownWrap");
+      if (Array.isArray(m.breakdown) && m.breakdown.length > 0) {
+        bdWrap.classList.remove("hidden");
+        document.getElementById("editBreakdownList").innerHTML = m.breakdown.map(b =>
+          `<div class="flex justify-between"><span>${b.item} <span class="text-zinc-500">(${b.grams || 0}g)</span></span><span class="font-semibold text-white">${b.calories || 0} kcal</span></div>`
+        ).join("");
+      } else bdWrap.classList.add("hidden");
+
+      document.getElementById("editMealName").value = m.mealName;
+      document.getElementById("editMealCategory").value = m.category || "snacks";
+      document.getElementById("editMealCals").value = Math.round(Number(m.calories) || 0);
+      document.getElementById("editMealProtein").value = Math.round((Number(m.proteinGrams) || 0) * 10) / 10;
+      document.getElementById("editMealCarbs").value = Math.round((Number(m.carbsGrams) || 0) * 10) / 10;
+      document.getElementById("editMealFat").value = Math.round((Number(m.fatGrams) || 0) * 10) / 10;
+      document.getElementById("editMealModal").classList.remove("hidden");
+    }
+
+    function applyQtyToFields() {
+      if (!unitValues) return;
+      document.getElementById("editQtyInput").value = editQty;
+      document.getElementById("editMealCals").value = Math.round(unitValues.calories * editQty);
+      document.getElementById("editMealProtein").value = Math.round(unitValues.proteinGrams * editQty * 10) / 10;
+      document.getElementById("editMealCarbs").value = Math.round(unitValues.carbsGrams * editQty * 10) / 10;
+      document.getElementById("editMealFat").value = Math.round(unitValues.fatGrams * editQty * 10) / 10;
+    }
+
+    function stepEditQty(delta) {
+      editQty = Math.max(1, editQty + delta);
+      applyQtyToFields();
+    }
+
+    function setEditQty(val) {
+      const n = parseInt(val, 10);
+      if (!isNaN(n) && n >= 1) { editQty = n; applyQtyToFields(); }
+    }
+
+    function closeEditMealModal() { document.getElementById("editMealModal").classList.add("hidden"); }
+    function saveEditingMeal() {
+      if (editingMealIndex === null) return;
+      const m = state.meals[editingMealIndex];
+      m.mealName = document.getElementById("editMealName").value.trim() || "Meal";
+      m.category = document.getElementById("editMealCategory").value;
+      m.quantity = editQty;
+      m.calories = Math.round(Number(document.getElementById("editMealCals").value) || 0);
+      m.proteinGrams = Math.round((Number(document.getElementById("editMealProtein").value) || 0) * 10) / 10;
+      m.carbsGrams = Math.round((Number(document.getElementById("editMealCarbs").value) || 0) * 10) / 10;
+      m.fatGrams = Math.round((Number(document.getElementById("editMealFat").value) || 0) * 10) / 10;
+      saveState(); closeEditMealModal();
+    }
+    function deleteEditingMeal() { if (editingMealIndex !== null) { state.meals.splice(editingMealIndex, 1); saveState(); closeEditMealModal(); } }
+    function toggleFavEditingMeal() {
+      if (editingMealIndex === null) return;
+      const m = {
+        mealName: document.getElementById("editMealName").value.trim() || "Saved Meal",
+        category: document.getElementById("editMealCategory").value,
+        quantity: editQty,
+        calories: Math.round(Number(document.getElementById("editMealCals").value) || 0),
+        proteinGrams: Math.round((Number(document.getElementById("editMealProtein").value) || 0) * 10) / 10,
+        carbsGrams: Math.round((Number(document.getElementById("editMealCarbs").value) || 0) * 10) / 10,
+        fatGrams: Math.round((Number(document.getElementById("editMealFat").value) || 0) * 10) / 10,
+        shortTip: "Quick-add favourite"
+      };
+      if (!state.favorites.some(f => f.mealName.toLowerCase() === m.mealName.toLowerCase())) { state.favorites.unshift(m); showToast("⭐ Saved to Quick-Add Favourites!"); }
+      saveState(); closeEditMealModal();
+    }
+    function checkProteinCelebration(prevProtein) {
+      const newProtein = state.meals.reduce((s, m) => s + Number(m.proteinGrams || 0), 0);
+      if (prevProtein < state.proteinGoal && newProtein >= state.proteinGoal) { launchConfetti(["#10b981", "#34d399", "#f4f4f5"]); popCard("proteinCard"); showToast("💪 Protein target smashed!"); }
+    }
+    function quickAddFav(idx) {
+      const fav = state.favorites[idx]; if (!fav) return;
+      const prevProtein = state.meals.reduce((s, m) => s + Number(m.proteinGrams || 0), 0);
+      state.meals.unshift(Object.assign({}, fav, { category: fav.category || guessMealCategory() }));
+      recordDailyActivity(); saveState(); checkProteinCelebration(prevProtein);
+    }
+
+    function openHistory() {
+      const list = document.getElementById("historyList"), keys = Object.keys(state.history || {}).sort().reverse();
+      list.innerHTML = keys.length === 0 ? `<p class="text-center text-zinc-500 py-4">No archived days yet.</p>` : keys.map(k => {
+        const d = state.history[k];
+        return `<div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5"><div><p class="font-semibold text-white">${k} ${d.cheatDay ? '🛡️' : ''}</p><p class="text-[11px] text-zinc-400">${d.mealCount} meals · ${(d.waterMl / 1000).toFixed(1)}L water</p></div><div class="text-right"><p class="font-bold text-white">${d.calories} kcal</p><p class="text-[10px] text-emerald-400">${d.protein}g P · ${d.carbs || 0}g C · ${d.fat || 0}g F</p></div></div>`;
+      }).join("");
+      document.getElementById("historyModal").classList.remove("hidden");
+    }
+    function closeHistory() { document.getElementById("historyModal").classList.add("hidden"); }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `cuttrack-backup-${todayKey()}.json`; a.click(); URL.revokeObjectURL(url);
+    }
+    function importBackup(event) {
+      const file = event.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => { try { state = Object.assign({}, DEFAULT_STATE, JSON.parse(e.target.result)); saveState(); showToast("✅ Backup restored!"); closeSettings(); } catch { alert("Invalid backup file."); } };
+      reader.readAsText(file);
+    }
+
+    function addWater(ml) {
+      const wGoal = state.waterGoal || 3000, prev = state.waterMl || 0;
+      state.waterMl = Math.max(0, prev + ml); saveState();
+      if (prev < wGoal && state.waterMl >= wGoal) { launchConfetti(["#38bdf8", "#0ea5e9", "#bae6fd", "#f4f4f5"]); popCard("waterCard"); showToast("💧 Water goal smashed!"); }
+    }
+    function addWaterFromInput() { const input = document.getElementById("customWaterInput"), ml = parseInt(input.value, 10); if (!isNaN(ml) && ml !== 0) { addWater(ml); input.value = ""; } }
+    function clearMeals() { if (confirm("Clear today's logged meals?")) { state.meals = []; saveState(); } }
+    function logWeightPrompt() {
+      const latest = state.weights.length ? state.weights[state.weights.length - 1] : 89.2;
+      const num = parseFloat(prompt("Enter your current weight (kg):", latest));
+      if (!isNaN(num) && num > 20 && num < 300) { state.weights.push(+num.toFixed(1)); saveState(); }
+    }
+
+    function handlePhotoSelected(event) {
+      const file = event.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const imgObj = new Image();
+        imgObj.onload = () => {
+          const maxDim = 1280; let w = imgObj.width, h = imgObj.height;
+          if (w > maxDim || h > maxDim) { if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; } else { w = Math.round((w * maxDim) / h); h = maxDim; } }
+          const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(imgObj, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          pendingMimeType = "image/jpeg"; pendingImageBase64 = dataUrl.split(",")[1];
+          const preview = document.getElementById("previewImg"); preview.src = dataUrl; preview.classList.remove("hidden");
+          openMealModal();
+        };
+        imgObj.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openMealModal() { selectedLogCategory = activeMealTab !== "all" ? activeMealTab : guessMealCategory(); selectLogCategory(selectedLogCategory); document.getElementById("mealModal").classList.remove("hidden"); }
+    function closeMealModal() { document.getElementById("mealModal").classList.add("hidden"); document.getElementById("analyzeStatus").classList.add("hidden"); document.getElementById("mealNote").value = ""; pendingImageBase64 = null; document.getElementById("previewImg").classList.add("hidden"); }
+    function startVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) { alert("Voice input isn't supported in this browser—just type your note."); return; }
+      const r = new SpeechRecognition(); r.lang = "en-GB";
+      r.onresult = (e) => { document.getElementById("mealNote").value = e.results[0][0].transcript; };
+      r.start();
+    }
+
+    async function analyzeMealWithGemini(imageBase64, mimeType, note) {
+      const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imageBase64, mimeType, note }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function submitMeal() {
+      const note = document.getElementById("mealNote").value.trim();
+      const status = document.getElementById("analyzeStatus"), btn = document.getElementById("analyzeBtn");
+      const prevProtein = state.meals.reduce((s, m) => s + Number(m.proteinGrams || 0), 0);
+      status.classList.remove("hidden"); status.textContent = "Analyzing ingredients & portions..."; btn.disabled = true;
+      try {
+        const result = await analyzeMealWithGemini(pendingImageBase64, pendingMimeType, note);
+        if (result.isFood === false) { status.textContent = `⚠️ ${result.reason || "No food or drink detected."}`; showToast("⚠️ Not food — nothing logged"); return; }
+        result.category = selectedLogCategory;
+        const noteCount = note.match(/(\d+)/);
+        if (noteCount && !/g|ml|tbsp|tsp|oz/i.test(note)) result.quantity = Math.max(1, parseInt(noteCount[1], 10));
+        state.meals.unshift(result);
+        recordDailyActivity(); saveState(); closeMealModal(); checkProteinCelebration(prevProtein);
+      } catch (err) {
+        status.textContent = `❌ Error: ${err.message}`; showToast("❌ Analysis failed — nothing logged");
+      } finally { btn.disabled = false; }
+    }
+
+    function openCheatModal() { document.getElementById("cheatModal").classList.remove("hidden"); }
+    function closeCheatModal() { document.getElementById("cheatModal").classList.add("hidden"); }
+    function activateCheatDay() { state.cheatDayUsedMonth = currentMonthKey(); state.cheatDayActiveToday = true; recordDailyActivity(); saveState(); closeCheatModal(); showToast("🛡️ Cheat Day Shield activated!"); }
+
+    function openSettings() {
+      document.getElementById("setName").value = state.name || "";
+      document.getElementById("setGender").value = state.gender || "male";
+      document.getElementById("setAge").value = state.age || 30;
+      document.getElementById("setHeight").value = state.heightCm || 175;
+      document.getElementById("setActivity").value = String(state.activity || 1.55);
+      document.getElementById("setPace").value = String(state.paceKgPerWeek || 0.5);
+      document.getElementById("setCals").value = state.calGoal;
+      document.getElementById("setProtein").value = state.proteinGoal;
+      document.getElementById("setWater").value = ((state.waterGoal || 3000) / 1000).toFixed(1);
+      document.getElementById("setGoalWeight").value = state.goalWeight;
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettings() { document.getElementById("settingsModal").classList.add("hidden"); }
+    function recalcFromSettings() {
+      const g = document.getElementById("setGender").value, a = Number(document.getElementById("setAge").value) || 30, h = Number(document.getElementById("setHeight").value) || 175, act = parseFloat(document.getElementById("setActivity").value) || 1.55, pace = parseFloat(document.getElementById("setPace").value) || 0.5, w = state.weights.length ? state.weights[state.weights.length - 1] : 89.2;
+      const t = computeTargets(g, a, h, w, act, pace);
+      document.getElementById("setCals").value = t.cals; document.getElementById("setProtein").value = t.protein;
+    }
+    function saveSettings() {
+      state.name = document.getElementById("setName").value.trim() || state.name; state.gender = document.getElementById("setGender").value; state.age = Number(document.getElementById("setAge").value) || 30; state.heightCm = Number(document.getElementById("setHeight").value) || 175; state.activity = parseFloat(document.getElementById("setActivity").value) || 1.55; state.paceKgPerWeek = parseFloat(document.getElementById("setPace").value) || 0.5; state.calGoal = Number(document.getElementById("setCals").value) || 2100; state.proteinGoal = Number(document.getElementById("setProtein").value) || 160;
+      const waterL = parseFloat(document.getElementById("setWater").value); state.waterGoal = !isNaN(waterL) && waterL >= 0.5 ? Math.round(waterL * 1000) : 3000; state.goalWeight = parseFloat(document.getElementById("setGoalWeight").value) || 79.0;
+      saveState(); closeSettings();
+    }
+
+    checkDailyRollover();
+    saveState();
+  </script>
+</body>
+</html>
